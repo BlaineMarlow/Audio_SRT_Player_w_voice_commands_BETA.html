@@ -274,6 +274,21 @@
             padding: 2px 6px;
             border-radius: 4px;
         }
+
+        /* ===== Podcast browser ===== */
+        .pc-item { flex-shrink: 0; padding: 10px; background: #27272a; border: 1px solid transparent; border-radius: 8px; display: flex; gap: 10px; align-items: center; cursor: pointer; font-size: 14px; }
+        .pc-item:active { background: #3f3f46; }
+        .pc-item.selected { border-color: #38bdf8; background: #1e293b; }
+        .pc-art { width: 48px; height: 48px; border-radius: 6px; background: #3f3f46; object-fit: cover; flex-shrink: 0; }
+        .pc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+        .pc-title { color: #f4f4f5; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+        .pc-sub { font-size: 12px; color: #a1a1aa; }
+        .pc-x { background: transparent; border: none; color: #a1a1aa; font-size: 16px; cursor: pointer; padding: 4px 8px; flex-shrink: 0; }
+        .pc-heading { flex-shrink: 0; font-size: 12px; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.05em; margin: 4px 2px 0; }
+        .pc-more { flex-shrink: 0; padding: 10px; background: transparent; border: 1px dashed #3f3f46; color: #a1a1aa; border-radius: 8px; cursor: pointer; font-size: 13px; }
+        .pc-select { background: #09090b; border: 1px solid #27272a; color: #e0e0e0; padding: 10px; border-radius: 8px; font-size: 14px; }
+        #podcastStatus { font-size: 13px; color: #a1a1aa; min-height: 18px; margin-bottom: 8px; }
+        #podcastStatus.error { color: #ff4d4d; }
     </style>
 </head>
 <body>
@@ -304,6 +319,10 @@
 
     <div class="file-row">
         <button id="loadTxtBtn" type="button" style="width: 100%;">URL.txt</button>
+    </div>
+
+    <div class="file-row">
+        <button id="openPodcastBtn" type="button" style="width: 100%;">Podcasts</button>
     </div>
     
     <div class="file-row">
@@ -363,6 +382,38 @@
             <button class="srt-target-btn" id="launchAssignSlot1Btn">Assign to Slot 1 (Top)</button>
             <button class="srt-target-btn" id="launchAssignSlot2Btn">Assign to Slot 2 (Bottom)</button>
         </div>
+    </div>
+</div>
+
+<!-- Podcast browser modal -->
+<div id="podcast-modal" class="modal-overlay">
+    <div class="modal-card" style="height: 85vh;">
+        <div class="modal-header">
+            <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
+                <button class="modal-close" id="podcastBackBtn" style="display: none;" title="Back">&#8592;</button>
+                <span class="modal-title" id="podcastTitle" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Podcasts</span>
+            </div>
+            <button class="modal-close" id="closePodcastModalBtn">&#x2715;</button>
+        </div>
+
+        <div id="podcastSearchBar">
+            <input type="text" class="srt-search-input" id="podcastQuery" placeholder="Show name, RSS feed link, or Apple Podcasts link" autocomplete="off" autocapitalize="off">
+            <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+                <select id="podcastCountry" class="pc-select" title="Apple Podcasts store">
+                    <option value="us">US</option>
+                    <option value="es">Spain</option>
+                    <option value="mx">Mexico</option>
+                    <option value="ar">Argentina</option>
+                    <option value="co">Colombia</option>
+                    <option value="cl">Chile</option>
+                </select>
+                <button class="srt-target-btn" id="podcastSearchBtn" type="button" style="padding: 10px;">Search</button>
+            </div>
+        </div>
+        <input type="text" class="srt-search-input" id="podcastEpFilter" placeholder="Filter episodes by title..." autocomplete="off" style="display: none;">
+
+        <div id="podcastStatus"></div>
+        <div class="srt-track-list" id="podcastList" style="max-height: none; flex: 1; min-height: 0;"></div>
     </div>
 </div>
 
@@ -1543,6 +1594,467 @@
     } else {
         document.getElementById('voice-status').style.display = 'none';
     }
+</script>
+
+<script>
+// =====================================================================
+//  PODCAST BROWSER
+//  Search a show (or paste an RSS / Apple Podcasts link), list only the
+//  episodes that publish a timed transcript (SRT / VTT / JSON), and load
+//  the audio + transcript into the player (transcript goes to Slot 1).
+// =====================================================================
+
+// If the browser blocks a direct request (CORS), these are tried in order.
+// {url} is replaced with the encoded target. To use your own Cloudflare Worker,
+// put it FIRST, e.g. 'https://your-worker.workers.dev/?url={url}'
+const PODCAST_PROXIES = [
+    'https://corsproxy.io/?url={url}',
+    'https://api.allorigins.win/raw?url={url}'
+];
+const PODCAST_TARGET_LANG = 'es';   // transcripts tagged with this language are preferred
+
+// ---- PURE HELPERS START ----
+function toSrtTime(sec) {
+    const ms = Math.round(Math.max(0, sec) * 1000);
+    const p = (n, w) => String(n).padStart(w, '0');
+    return p(Math.floor(ms / 3600000), 2) + ':' + p(Math.floor((ms % 3600000) / 60000), 2) + ':' +
+           p(Math.floor((ms % 60000) / 1000), 2) + ',' + p(ms % 1000, 3);
+}
+
+function parseClock(str) {            // "1:02:03.5", "02:03,500", "3600"
+    const parts = String(str).trim().replace(',', '.').split(':').map(Number);
+    if (!parts.length || parts.some(isNaN)) return NaN;
+    let sec = 0;
+    for (const p of parts) sec = sec * 60 + p;
+    return sec;
+}
+
+function cleanCueText(s) {
+    return String(s).replace(/<[^>]*>/g, '')
+        .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&')
+        .replace(/\s+/g, ' ').trim();
+}
+
+// Accepts SRT or WebVTT text, returns clean SRT (what parseSRT() expects).
+function timedTextToSrt(raw) {
+    const text = String(raw).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    const timing = /((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?)\s*-->\s*((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?)/;
+    const out = [];
+    for (const block of text.split(/\n{2,}/)) {
+        const lines = block.split('\n');
+        const ti = lines.findIndex(l => l.includes('-->'));
+        if (ti < 0) continue;
+        const m = lines[ti].match(timing);
+        if (!m) continue;
+        const body = cleanCueText(lines.slice(ti + 1).join(' '));
+        const start = parseClock(m[1]), end = parseClock(m[2]);
+        if (!body || isNaN(start) || isNaN(end)) continue;
+        out.push((out.length + 1) + '\n' + toSrtTime(start) + ' --> ' + toSrtTime(end) + '\n' + body);
+    }
+    return out.length ? out.join('\n\n') + '\n' : '';
+}
+
+// Podcasting 2.0 JSON transcript: { segments: [{ startTime, endTime, body }] }
+function jsonTranscriptToSrt(raw) {
+    let data;
+    try { data = JSON.parse(raw); } catch (e) { return ''; }
+    const segs = Array.isArray(data) ? data : (data && data.segments) || [];
+    const out = [];
+    for (const s of segs) {
+        const start = Number(s.startTime);
+        let end = Number(s.endTime);
+        const body = cleanCueText(s.body != null ? s.body : (s.text || ''));
+        if (!body || isNaN(start)) continue;
+        if (isNaN(end) || end <= start) end = start + 3;
+        out.push((out.length + 1) + '\n' + toSrtTime(start) + ' --> ' + toSrtTime(end) + '\n' + body);
+    }
+    return out.length ? out.join('\n\n') + '\n' : '';
+}
+
+function transcriptKind(type, url) {
+    const t = String(type || '').toLowerCase();
+    const u = String(url || '').toLowerCase().split('?')[0];
+    if (t.includes('subrip') || t.includes('srt') || u.endsWith('.srt')) return 'srt';
+    if (t.includes('vtt') || u.endsWith('.vtt')) return 'vtt';
+    if (t.includes('json') || u.endsWith('.json')) return 'json';
+    return null;      // html / plain text have no timestamps, so they are not usable here
+}
+
+// list: [{url, type, language}] -> best timed transcript, or null
+function pickTranscript(list) {
+    const rank = { srt: 0, vtt: 1, json: 2 };
+    let best = null, bestScore = Infinity;
+    for (const t of list) {
+        const kind = transcriptKind(t.type, t.url);
+        if (!kind || !t.url) continue;
+        const lang = String(t.language || '').toLowerCase();
+        const langScore = lang.startsWith(PODCAST_TARGET_LANG) ? 0 : (lang ? 2 : 1);
+        const score = langScore * 10 + rank[kind];
+        if (score < bestScore) { bestScore = score; best = { url: t.url, kind: kind, language: t.language || '' }; }
+    }
+    return best;
+}
+
+function parseDuration(str) {
+    if (!str) return 0;
+    const v = parseClock(str);
+    return isNaN(v) ? 0 : v;
+}
+
+function fmtDuration(sec) {
+    if (!sec) return '';
+    const m = Math.round(sec / 60);
+    return m >= 60 ? Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm' : m + ' min';
+}
+// ---- PURE HELPERS END ----
+
+// ---------- Networking ----------
+async function fetchWithTimeout(url, ms) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms || 20000);
+    try {
+        const res = await fetch(url, { signal: ctl.signal, credentials: 'omit' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.text();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+// Direct first (https-upgraded), then each proxy with the original URL.
+async function fetchText(url, validate) {
+    const attempts = [url.replace(/^http:\/\//i, 'https://')]
+        .concat(PODCAST_PROXIES.map(p => p.replace('{url}', encodeURIComponent(url))));
+    for (const target of attempts) {
+        try {
+            const text = await fetchWithTimeout(target);
+            if (!validate || validate(text)) return text;
+        } catch (e) { /* try next */ }
+    }
+    throw new Error('Could not download it. The site may block browsers, or you may be offline.');
+}
+
+const isFeedText = t => /<(rss|channel)[\s>]/i.test(t);
+const isJsonText = t => { try { JSON.parse(t); return true; } catch (e) { return false; } };
+const isTranscriptText = t => t.includes('-->') || /^\s*[\[{]/.test(t);
+
+async function itunesSearch(term, country) {
+    const u = 'https://itunes.apple.com/search?media=podcast&entity=podcast&limit=25&country=' + country +
+              '&term=' + encodeURIComponent(term);
+    const data = JSON.parse(await fetchText(u, isJsonText));
+    return (data.results || []).filter(r => r.feedUrl).map(r => ({
+        title: r.collectionName, artist: r.artistName, feedUrl: r.feedUrl,
+        artwork: r.artworkUrl100 || r.artworkUrl60 || ''
+    }));
+}
+
+async function itunesLookup(id, country) {
+    const u = 'https://itunes.apple.com/lookup?id=' + id + (country ? '&country=' + country : '');
+    const data = JSON.parse(await fetchText(u, isJsonText));
+    const r = (data.results || []).find(x => x.feedUrl);
+    if (!r) throw new Error('Apple has no feed link for that show.');
+    return { title: r.collectionName, artist: r.artistName, feedUrl: r.feedUrl, artwork: r.artworkUrl100 || '' };
+}
+
+// ---------- RSS parsing (only keeps episodes with a timed transcript) ----------
+function parseFeed(xmlText) {
+    const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+    const channel = doc.getElementsByTagName('channel')[0];
+    if (!channel) throw new Error('That does not look like a podcast RSS feed.');
+
+    const kids = el => Array.from(el.children);
+    const direct = (el, name) => kids(el).find(c => c.tagName === name) || kids(el).find(c => c.localName === name);
+    const txt = (el, name) => { const c = direct(el, name); return c ? c.textContent.trim() : ''; };
+
+    const imgEl = kids(channel).find(c => c.localName === 'image' && c.getAttribute('href'));
+    const feed = { title: txt(channel, 'title'), language: txt(channel, 'language'),
+                   artwork: imgEl ? imgEl.getAttribute('href') : '', total: 0, episodes: [] };
+
+    for (const item of kids(channel).filter(c => c.tagName === 'item')) {
+        feed.total++;
+        const enc = kids(item).find(c => c.localName === 'enclosure');
+        const audioUrl = enc ? (enc.getAttribute('url') || '') : '';
+        if (!audioUrl) continue;
+        const transcript = pickTranscript(kids(item).filter(c => c.localName === 'transcript').map(c => ({
+            url: c.getAttribute('url') || '', type: c.getAttribute('type') || '', language: c.getAttribute('language') || ''
+        })));
+        if (!transcript) continue;
+        const d = new Date(txt(item, 'pubDate'));
+        feed.episodes.push({
+            title: txt(item, 'title') || 'Untitled episode',
+            audioUrl: audioUrl,
+            date: isNaN(d) ? null : d,
+            duration: parseDuration(txt(item, 'duration')),
+            transcript: transcript
+        });
+    }
+    return feed;
+}
+
+// ---------- UI ----------
+const pc = {
+    modal: document.getElementById('podcast-modal'),
+    title: document.getElementById('podcastTitle'),
+    back: document.getElementById('podcastBackBtn'),
+    searchBar: document.getElementById('podcastSearchBar'),
+    query: document.getElementById('podcastQuery'),
+    country: document.getElementById('podcastCountry'),
+    epFilter: document.getElementById('podcastEpFilter'),
+    status: document.getElementById('podcastStatus'),
+    list: document.getElementById('podcastList'),
+    view: 'home',          // 'home' | 'shows' | 'episodes'
+    cameFrom: 'home',
+    shows: [],
+    feed: null,
+    feedMeta: null,
+    shown: 0,
+    token: 0               // ignores results from requests the user has already left
+};
+const PC_PAGE = 60;
+
+function pcEl(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+}
+
+function pcStatus(msg, isError) {
+    pc.status.textContent = msg || '';
+    pc.status.classList.toggle('error', !!isError);
+}
+
+function pcSetView(view) {
+    pc.view = view;
+    const inEpisodes = view === 'episodes';
+    pc.back.style.display = view === 'home' ? 'none' : '';
+    pc.searchBar.style.display = inEpisodes ? 'none' : '';
+    pc.epFilter.style.display = inEpisodes ? '' : 'none';
+    pc.title.textContent = inEpisodes ? (pc.feed && pc.feed.title) || 'Episodes' : (view === 'shows' ? 'Results' : 'Podcasts');
+}
+
+function pcRecents() {
+    try { return JSON.parse(localStorage.getItem('podcast_recent_shows') || '[]'); } catch (e) { return []; }
+}
+function pcSaveRecents(arr) {
+    try { localStorage.setItem('podcast_recent_shows', JSON.stringify(arr.slice(0, 8))); } catch (e) {}
+}
+function pcRememberShow(meta) {
+    if (!meta || !meta.feedUrl) return;
+    const rest = pcRecents().filter(r => r.feedUrl !== meta.feedUrl);
+    pcSaveRecents([{ title: meta.title, artist: meta.artist || '', feedUrl: meta.feedUrl, artwork: meta.artwork || '' }].concat(rest));
+}
+
+function pcShowRow(show, onRemove) {
+    const row = pcEl('div', 'pc-item');
+    const art = pcEl('img', 'pc-art');
+    art.alt = '';
+    art.loading = 'lazy';
+    if (/^https:\/\//i.test(show.artwork || '')) art.src = show.artwork;
+    const main = pcEl('div', 'pc-main');
+    main.appendChild(pcEl('div', 'pc-title', show.title || 'Untitled show'));
+    if (show.artist) main.appendChild(pcEl('div', 'pc-sub', show.artist));
+    row.appendChild(art);
+    row.appendChild(main);
+    if (onRemove) {
+        const x = pcEl('button', 'pc-x', '\u2715');
+        x.title = 'Remove from recent';
+        x.addEventListener('click', ev => { ev.stopPropagation(); onRemove(); });
+        row.appendChild(x);
+    }
+    row.addEventListener('click', () => pcOpenFeed(show.feedUrl, show, pc.view));
+    return row;
+}
+
+function pcRenderHome() {
+    pcSetView('home');
+    pc.list.innerHTML = '';
+    const recents = pcRecents();
+    if (recents.length) {
+        pc.list.appendChild(pcEl('div', 'pc-heading', 'Recent shows'));
+        recents.forEach(show => pc.list.appendChild(pcShowRow(show, () => {
+            pcSaveRecents(pcRecents().filter(r => r.feedUrl !== show.feedUrl));
+            pcRenderHome();
+        })));
+    }
+    pcStatus('Search a show, or paste its RSS feed / Apple Podcasts link. Only episodes with SRT/VTT transcripts are listed.');
+}
+
+function pcRenderShows(shows) {
+    pcSetView('shows');
+    pc.list.innerHTML = '';
+    if (!shows.length) { pcStatus('No shows found. Try another name, or paste the RSS feed link.', true); return; }
+    pcStatus(shows.length + ' shows. Tap one to see its episodes with transcripts.');
+    shows.forEach(show => pc.list.appendChild(pcShowRow(show)));
+}
+
+function pcRenderEpisodes() {
+    pc.list.innerHTML = '';
+    const feed = pc.feed;
+    const q = pc.epFilter.value.trim().toLowerCase();
+    const eps = q ? feed.episodes.filter(e => e.title.toLowerCase().includes(q)) : feed.episodes;
+    const loaded = localStorage.getItem('podcast_audio_url');
+
+    const lang = feed.language ? ' \u00b7 ' + feed.language : '';
+    if (!feed.episodes.length) {
+        pcStatus('None of this show\'s ' + feed.total + ' episodes have an SRT/VTT transcript, so there is nothing to load.', true);
+        return;
+    }
+    pcStatus(feed.episodes.length + ' of ' + feed.total + ' episodes have transcripts' + lang);
+
+    eps.slice(0, pc.shown).forEach(ep => {
+        const row = pcEl('div', 'pc-item' + (loaded && loaded === ep.audioUrl ? ' selected' : ''));
+        const main = pcEl('div', 'pc-main');
+        main.appendChild(pcEl('div', 'pc-title', ep.title));
+        const meta = [ep.date ? ep.date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '', fmtDuration(ep.duration)]
+            .filter(Boolean).join(' \u00b7 ');
+        if (meta) main.appendChild(pcEl('div', 'pc-sub', meta));
+        row.appendChild(main);
+        row.appendChild(pcEl('span', 'srt-track-badge', ep.transcript.kind.toUpperCase()));
+        row.addEventListener('click', () => pcLoadEpisode(ep));
+        pc.list.appendChild(row);
+    });
+    if (eps.length > pc.shown) {
+        const more = pcEl('button', 'pc-more', 'Show more (' + (eps.length - pc.shown) + ' left)');
+        more.addEventListener('click', () => { pc.shown += PC_PAGE; pcRenderEpisodes(); });
+        pc.list.appendChild(more);
+    } else if (q && !eps.length) {
+        pc.list.appendChild(pcEl('div', 'pc-sub', 'No episodes match that filter.'));
+    }
+}
+
+async function pcOpenFeed(feedUrl, meta, fromView) {
+    const my = ++pc.token;
+    pc.cameFrom = fromView === 'shows' ? 'shows' : 'home';
+    pcStatus('Loading feed...');
+    try {
+        const text = await fetchText(feedUrl, isFeedText);
+        if (my !== pc.token) return;
+        pc.feed = parseFeed(text);
+        pc.feedMeta = Object.assign({ feedUrl: feedUrl, title: pc.feed.title, artwork: pc.feed.artwork }, meta || {});
+        if (!pc.feedMeta.title) pc.feedMeta.title = pc.feed.title;
+        pc.shown = PC_PAGE;
+        pc.epFilter.value = '';
+        pcRememberShow(pc.feedMeta);
+        pcSetView('episodes');
+        pcRenderEpisodes();
+    } catch (err) {
+        if (my !== pc.token) return;
+        pcStatus(err.message, true);
+    }
+}
+
+async function pcRunQuery() {
+    const q = pc.query.value.trim();
+    if (!q) return;
+    const my = ++pc.token;
+    try {
+        const apple = q.match(/podcasts\.apple\.com\/(?:([a-z]{2})\/)?.*?\/id(\d+)/i);
+        if (apple) {
+            pcStatus('Looking up show...');
+            const show = await itunesLookup(apple[2], apple[1]);
+            if (my !== pc.token) return;
+            pcOpenFeed(show.feedUrl, show, 'home');
+        } else if (/^https?:\/\//i.test(q)) {
+            pcOpenFeed(q, {}, 'home');
+        } else {
+            pcStatus('Searching...');
+            const shows = await itunesSearch(q, pc.country.value);
+            if (my !== pc.token) return;
+            pc.shows = shows;
+            pcRenderShows(shows);
+        }
+    } catch (err) {
+        if (my !== pc.token) return;
+        pcStatus(err.message, true);
+    }
+}
+
+// Fetch + convert the transcript FIRST, so a failure never leaves a half-loaded player.
+async function pcLoadEpisode(ep) {
+    const my = ++pc.token;
+    pcStatus('Loading transcript...');
+    try {
+        const raw = await fetchText(ep.transcript.url, isTranscriptText);
+        if (my !== pc.token) return;
+        const srt = ep.transcript.kind === 'json' ? jsonTranscriptToSrt(raw) : timedTextToSrt(raw);
+        const cues = parseSRT(srt);
+        if (!cues.length) throw new Error('That transcript is empty or in a format I cannot read.');
+        pcApplyEpisode(ep, srt, cues);
+        pc.modal.style.display = 'none';
+        pcStatus('');
+    } catch (err) {
+        if (my !== pc.token) return;
+        pcStatus(err.message, true);
+    }
+}
+
+function pcApplyEpisode(ep, srtText, cues) {
+    if (ytContainer.style.display !== 'none') removeYtBtn.click();   // drop any YouTube video
+
+    const show = (pc.feed && pc.feed.title) || '';
+    const base = (show ? show + ' - ' : '') + ep.title;
+    const name = base.replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+
+    // clear the file pickers so the UI matches what is loaded
+    audioFile.value = ''; srtFile1.value = ''; srtFile2.value = ''; dualSrtFile.value = '';
+
+    audioPlayer.src = ep.audioUrl.replace(/^http:\/\//i, 'https://');
+
+    mostRecentFileName = name + '.srt';
+    try {
+        localStorage.setItem('mostRecentFileName', mostRecentFileName);
+        localStorage.setItem('audio_name', name);
+        localStorage.setItem('podcast_audio_url', ep.audioUrl);
+        localStorage.setItem('srt1_name', mostRecentFileName);
+        localStorage.setItem('srt1_text', srtText);
+        ['srt2_name', 'srt2_text', 'dual_srt_name', 'dual_srt_text'].forEach(k => localStorage.removeItem(k));
+    } catch (e) { /* storage full: still plays this session */ }
+
+    subs1 = cues;
+    subs2 = [];
+    buildTimeline();
+    subContainer.scrollTop = 0;
+
+    // collapse the file tray so the transcript is visible (same as tapping "minimize")
+    if (fileRows[0] && fileRows[0].style.display !== 'none') toggleBtn.click();
+}
+
+// ---------- wiring ----------
+document.getElementById('openPodcastBtn').addEventListener('click', () => {
+    pc.modal.style.display = 'flex';
+    if (pc.view === 'home') pcRenderHome();
+});
+document.getElementById('closePodcastModalBtn').addEventListener('click', () => { pc.modal.style.display = 'none'; });
+document.getElementById('podcastSearchBtn').addEventListener('click', pcRunQuery);
+pc.query.addEventListener('keydown', e => { if (e.key === 'Enter') pcRunQuery(); });
+pc.query.addEventListener('click', () => pc.query.select());
+pc.epFilter.addEventListener('input', () => { pc.shown = PC_PAGE; pcRenderEpisodes(); });
+pc.back.addEventListener('click', () => {
+    pc.token++;
+    if (pc.view === 'episodes' && pc.cameFrom === 'shows' && pc.shows.length) pcRenderShows(pc.shows);
+    else pcRenderHome();
+});
+
+try { pc.country.value = localStorage.getItem('podcast_country') || 'us'; } catch (e) {}
+pc.country.addEventListener('change', () => { try { localStorage.setItem('podcast_country', pc.country.value); } catch (e) {} });
+
+// Keep the saved episode link in sync with the other audio sources
+audioFile.addEventListener('change', () => localStorage.removeItem('podcast_audio_url'));
+document.getElementById('removeAudioBtn').addEventListener('click', () => localStorage.removeItem('podcast_audio_url'));
+
+// Restore the last podcast episode's audio after a reload (its transcript is already restored by the player)
+(function restorePodcastAudio() {
+    const url = localStorage.getItem('podcast_audio_url');
+    if (url) audioPlayer.src = url.replace(/^http:\/\//i, 'https://');
+})();
+
+audioPlayer.addEventListener('error', () => {
+    if (localStorage.getItem('podcast_audio_url') && audioPlayer.src) {
+        alert('This episode\'s audio could not be played. The link may have expired or the host may block it.');
+    }
+});
 </script>
 
 </body>
