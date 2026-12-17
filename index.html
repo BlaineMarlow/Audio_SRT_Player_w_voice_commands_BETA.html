@@ -281,7 +281,7 @@
         .pc-item.selected { border-color: #38bdf8; background: #1e293b; }
         .pc-art { width: 48px; height: 48px; border-radius: 6px; background: #3f3f46; object-fit: cover; flex-shrink: 0; }
         .pc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-        .pc-title { color: #f4f4f5; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+        .pc-title { color: #f4f4f5; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
         .pc-sub { font-size: 12px; color: #a1a1aa; }
         .pc-x { background: transparent; border: none; color: #a1a1aa; font-size: 16px; cursor: pointer; padding: 4px 8px; flex-shrink: 0; }
         .pc-heading { flex-shrink: 0; font-size: 12px; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.05em; margin: 4px 2px 0; }
@@ -289,6 +289,21 @@
         .pc-select { background: #09090b; border: 1px solid #27272a; color: #e0e0e0; padding: 10px; border-radius: 8px; font-size: 14px; }
         #podcastStatus { font-size: 13px; color: #a1a1aa; min-height: 18px; margin-bottom: 8px; }
         #podcastStatus.error { color: #ff4d4d; }
+
+        /* ===== Recent files browser ===== */
+        #recentStatus { font-size: 13px; color: #a1a1aa; min-height: 18px; margin-bottom: 8px; }
+        #recentStatus.error { color: #ff4d4d; }
+        .rc-row { flex-shrink: 0; display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 6px; }
+        .rc-row.marked { background: #14261b; }
+        .rc-dot { width: 12px; height: 12px; margin-top: 5px; border-radius: 50%; border: 2px solid #555; box-sizing: border-box; flex-shrink: 0; }
+        .rc-row.marked .rc-dot { border-color: #22c55e; background: #22c55e; }
+        .rc-top { font-size: 16px; color: #d4d4d8; line-height: 1.3; }
+        .rc-bottom { font-size: 14px; color: #71717a; line-height: 1.3; }
+        .rc-row.marked .rc-top { color: #93c5fd; }
+        .rc-row.marked .rc-bottom { color: #60a5fa; }
+        .rc-time { font-size: 12px; color: #71717a; font-family: monospace; flex-shrink: 0; margin-top: 3px; }
+        #recentMarkedOnlyBtn.active { background: #1b3a26; color: #4ade80; border-color: #22c55e; }
+        .rc-danger { color: #ff4d4d; }
     </style>
 </head>
 <body>
@@ -322,9 +337,19 @@
     </div>
 
     <div class="file-row">
+        <button id="openRecentBtn" type="button" style="width: 100%;">Recent files</button>
+    </div>
+
+    <div class="file-row">
         <button id="openPodcastBtn" type="button" style="width: 100%;">Podcasts</button>
     </div>
     
+    <div class="file-row">
+        <button id="exportProgressBtn" type="button" style="width: 49%;">Export progress</button>
+        <button id="importProgressBtn" type="button" style="width: 49%;">Import progress</button>
+        <input type="file" id="importProgressFile" accept=".tsv,.txt,text/tab-separated-values,text/plain" style="display: none;">
+    </div>
+
     <div class="file-row">
         <label>SRT 1 (Top): <input type="file" id="srtFile1" accept=".srt"></label>
         <button class="remove-btn" id="removeSrt1Btn" title="Remove SRT 1">&#x2715;</button>
@@ -414,6 +439,33 @@
 
         <div id="podcastStatus"></div>
         <div class="srt-track-list" id="podcastList" style="max-height: none; flex: 1; min-height: 0;"></div>
+    </div>
+</div>
+
+<!-- Recent files browser modal -->
+<div id="recent-modal" class="modal-overlay">
+    <div class="modal-card" style="height: 85vh;">
+        <div class="modal-header">
+            <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
+                <button class="modal-close" id="recentBackBtn" style="display: none;" title="Back">&#8592;</button>
+                <span class="modal-title" id="recentTitle" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Recent files</span>
+            </div>
+            <button class="modal-close" id="closeRecentModalBtn">&#x2715;</button>
+        </div>
+
+        <input type="text" class="srt-search-input" id="recentSearch" placeholder="Search names and subtitle text..." autocomplete="off">
+        <div id="recentToolbar" style="display: none; gap: 8px; margin-bottom: 12px;">
+            <button class="srt-target-btn" id="recentOpenBtn" type="button" style="padding: 10px;">Open in player</button>
+            <button class="srt-target-btn" id="recentMarkedOnlyBtn" type="button" style="padding: 10px;">Marked only</button>
+        </div>
+
+        <div id="recentStatus"></div>
+        <div class="srt-track-list" id="recentList" style="max-height: none; flex: 1; min-height: 0;"></div>
+
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+            <button class="srt-target-btn rc-danger" id="recentFooterFirst" type="button" style="padding: 10px; font-size: 13px;">Delete all files</button>
+            <button class="srt-target-btn rc-danger" id="recentFooterSecond" type="button" style="padding: 10px; font-size: 13px;">Delete all + marks</button>
+        </div>
     </div>
 </div>
 
@@ -724,10 +776,14 @@
                 parsed.push({ start, end: start + dur, text });
             }
 
+            const youtubeTrackName = 'YouTube ' + extractYouTubeVideoId(ytUrlInput.value.trim()) + ' ' + selectedCaptionTrack.languageCode;
+            ['dual_srt_name', 'dual_srt_text'].forEach(k => localStorage.removeItem(k));
             if (slotNumber === 1) {
                 subs1 = parsed;
+                localStorage.setItem('srt1_name', youtubeTrackName);
             } else {
                 subs2 = parsed;
+                localStorage.setItem('srt2_name', youtubeTrackName);
             }
 
             buildTimeline();
@@ -773,10 +829,10 @@
             mostRecentFileName = pendingLaunchedFileName;
             localStorage.setItem('mostRecentFileName', mostRecentFileName);
             localStorage.setItem('srt1_name', pendingLaunchedFileName);
+            ['dual_srt_name', 'dual_srt_text'].forEach(k => localStorage.removeItem(k));
             localStorage.setItem('srt1_text', pendingLaunchedFileText);
             subs1 = parseSRT(pendingLaunchedFileText);
             buildTimeline();
-            loadMarksForFile(pendingLaunchedFileName);
         }
         launchFileModal.style.display = 'none';
     });
@@ -786,10 +842,10 @@
             mostRecentFileName = pendingLaunchedFileName;
             localStorage.setItem('mostRecentFileName', mostRecentFileName);
             localStorage.setItem('srt2_name', pendingLaunchedFileName);
+            ['dual_srt_name', 'dual_srt_text'].forEach(k => localStorage.removeItem(k));
             localStorage.setItem('srt2_text', pendingLaunchedFileText);
             subs2 = parseSRT(pendingLaunchedFileText);
             buildTimeline();
-            loadMarksForFile(pendingLaunchedFileName);
         }
         launchFileModal.style.display = 'none';
     });
@@ -802,13 +858,9 @@
 
     // Auto-load saved SRT content and marks on startup
     window.addEventListener('DOMContentLoaded', () => {
-        const savedText1 = localStorage.getItem('srt1_text');
-        const savedText2 = localStorage.getItem('srt2_text');
+        restoreSavedSubtitles();
 
-        if (savedText1) subs1 = parseSRT(savedText1);
-        if (savedText2) subs2 = parseSRT(savedText2);
-
-        if (savedText1 || savedText2) {
+        if (subs1.length > 0 || subs2.length > 0) {
             buildTimeline();
         }
     });
@@ -878,7 +930,6 @@
             mostRecentFileName = file.name;
             localStorage.setItem('mostRecentFileName', mostRecentFileName);
             localStorage.setItem('audio_name', file.name);
-            loadMarksForFile(file.name);
         }
     });
 
@@ -892,12 +943,12 @@
             mostRecentFileName = file.name;
             localStorage.setItem('mostRecentFileName', mostRecentFileName);
             localStorage.setItem('srt1_name', file.name);
+            ['dual_srt_name', 'dual_srt_text'].forEach(k => localStorage.removeItem(k));
             const reader = new FileReader();
             reader.onload = (evt) => {
                 localStorage.setItem('srt1_text', evt.target.result);
                 subs1 = parseSRT(evt.target.result); 
                 buildTimeline(); 
-                loadMarksForFile(file.name);
             };
             reader.readAsText(file);
         }
@@ -909,12 +960,12 @@
             mostRecentFileName = file.name;
             localStorage.setItem('mostRecentFileName', mostRecentFileName);
             localStorage.setItem('srt2_name', file.name);
+            ['dual_srt_name', 'dual_srt_text'].forEach(k => localStorage.removeItem(k));
             const reader = new FileReader();
             reader.onload = (evt) => {
                 localStorage.setItem('srt2_text', evt.target.result);
                 subs2 = parseSRT(evt.target.result); 
                 buildTimeline(); 
-                loadMarksForFile(file.name);
             };
             reader.readAsText(file);
         }
@@ -926,6 +977,7 @@
             mostRecentFileName = file.name;
             localStorage.setItem('mostRecentFileName', mostRecentFileName);
             localStorage.setItem('dual_srt_name', file.name);
+            ['srt1_name', 'srt2_name', 'srt1_text', 'srt2_text'].forEach(k => localStorage.removeItem(k));
             
             const reader = new FileReader();
             reader.onload = (evt) => {
@@ -938,7 +990,6 @@
                 subs2 = result.subs2;
                 
                 buildTimeline();
-                loadMarksForFile(file.name);
             };
             reader.readAsText(file);
         }
@@ -975,39 +1026,584 @@
         buildTimeline();
     });
 
-    function loadMarksForFile(fileName) {
-        if (!fileName || masterTimeline.length === 0) return;
-        
-        let savedMarks = [];
-        for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (key && key.startsWith('marks_') && key.includes(fileName)) {
-                const marks = JSON.parse(localStorage.getItem(key) || '[]');
-                if (marks.length > 0) {
-                    savedMarks = [...new Set([...savedMarks, ...marks])];
-                }
-            }
+    // ===== MARKS AND SAVED SUBTITLES =====
+    // Marks belong to the subtitle file itself (its text and timestamps), not to the audio or to any file name.
+    // So the same SRT brings its marks back with any audio, with a YouTube video, with no audio, after a rename, and on another device.
+    function hashText(text) {
+        let hashA = 0xdeadbeef;
+        let hashB = 0x41c6ce57;
+        for (let position = 0; position < text.length; position++) {
+            const code = text.charCodeAt(position);
+            hashA = Math.imul(hashA ^ code, 2654435761);
+            hashB = Math.imul(hashB ^ code, 1597334677);
         }
-        
-        if (savedMarks.length > 0) {
-            masterTimeline.forEach(item => {
-                if (savedMarks.includes(item.start)) {
-                    item.marked = true;
-                }
-            });
-            renderSubtitles();
+        hashA = Math.imul(hashA ^ (hashA >>> 16), 2246822507) ^ Math.imul(hashB ^ (hashB >>> 13), 3266489909);
+        hashB = Math.imul(hashB ^ (hashB >>> 16), 2246822507) ^ Math.imul(hashA ^ (hashA >>> 13), 3266489909);
+        return (4294967296 * (2097151 & hashB) + (hashA >>> 0)).toString(36);
+    }
+
+    // Extra spaces and tabs in a cue are ignored (the last cue of a file often keeps a trailing space, which must not change the file's identity)
+    function marksStorageKeyForSubtitles(subtitleList) {
+        return 'srt_marks_' + hashText(subtitleList.map(cue => (Math.round(cue.start * 1000) / 1000).toFixed(3) + '|' + cue.text.replace(/\s+/g, ' ').trim()).join('\n'));
+    }
+
+    // The key the previous version of this app used (edge spaces counted); only read, so marks saved with it are not lost
+    function previousMarksStorageKeyForSubtitles(subtitleList) {
+        return 'srt_marks_' + hashText(subtitleList.map(cue => (Math.round(cue.start * 1000) / 1000).toFixed(3) + '|' + cue.text).join('\n'));
+    }
+
+    // One key for each loaded subtitle track (top and bottom); a track loaded twice counts once
+    function currentMarksStorageKeys() {
+        const keys = [];
+        [subs1, subs2].forEach(subtitleList => {
+            if (subtitleList.length === 0) return;
+            const key = marksStorageKeyForSubtitles(subtitleList);
+            if (!keys.includes(key)) keys.push(key);
+        });
+        return keys;
+    }
+
+    function safeStorageSet(key, value) {
+        try {
+            localStorage.setItem(key, value);
+            return true;
+        } catch (error) {
+            console.warn('Could not save to local storage:', key, error);
+            if (!window._storageFullWarned) {
+                window._storageFullWarned = true;
+                alert('Could not save: the browser storage is full or blocked. Your marks and loaded subtitles may not survive a reload.');
+            }
+            return false;
         }
     }
 
-    function saveMarks() {
-        const audioName = localStorage.getItem('audio_name') || 'noaudio';
-        const srt1Name = localStorage.getItem('srt1_name') || 'nosrt1';
-        const srt2Name = localStorage.getItem('srt2_name') || 'nosrt2';
-        const storageKey = `marks_${audioName}_${srt1Name}_${srt2Name}`;
-        
-        const markedTimes = masterTimeline.filter(m => m.marked).map(m => m.start);
-        localStorage.setItem(storageKey, JSON.stringify(markedTimes));
+    // Reads the saved marks of every loaded subtitle track and puts them on the timeline
+    function loadMarksForCurrentSubtitles() {
+        const keys = currentMarksStorageKeys();
+        if (keys.length === 0 || masterTimeline.length === 0) return;
+
+        const markedStarts = new Set();
+        let foundSavedMarks = false;
+        keys.forEach(key => {
+            const raw = localStorage.getItem(key);
+            if (raw === null) return;
+            foundSavedMarks = true;
+            try { JSON.parse(raw).forEach(start => markedStarts.add(Math.round(start * 1000))); } catch (error) { console.warn('Bad saved marks:', key, error); }
+        });
+
+        if (!foundSavedMarks) {
+            [subs1, subs2].forEach(subtitleList => {
+                if (subtitleList.length === 0) return;
+                const raw = localStorage.getItem(previousMarksStorageKeyForSubtitles(subtitleList));
+                if (raw === null) return;
+                foundSavedMarks = true;
+                try { JSON.parse(raw).forEach(start => markedStarts.add(Math.round(start * 1000))); } catch (error) {}
+            });
+            if (foundSavedMarks) saveMarks();
+        }
+
+        // First time this subtitle file is seen with the new system: bring in marks saved by the old system (they were keyed by file names)
+        if (!foundSavedMarks) {
+            const fileNames = [localStorage.getItem('srt1_name'), localStorage.getItem('srt2_name'), localStorage.getItem('dual_srt_name')].filter(Boolean);
+            for (let index = 0; index < localStorage.length; index++) {
+                const key = localStorage.key(index);
+                if (!key || !key.startsWith('marks_') || !fileNames.some(name => key.includes(name))) continue;
+                try { JSON.parse(localStorage.getItem(key) || '[]').forEach(start => markedStarts.add(Math.round(start * 1000))); } catch (error) {}
+            }
+        }
+
+        masterTimeline.forEach(item => { item.marked = markedStarts.has(Math.round(item.start * 1000)); });
+        if (!foundSavedMarks) saveMarks();
     }
+
+    function saveMarks() {
+        if (masterTimeline.length === 0) return;
+        const markedTimes = masterTimeline.filter(item => item.marked).map(item => item.start);
+        currentMarksStorageKeys().forEach(key => safeStorageSet(key, JSON.stringify(markedTimes)));
+    }
+
+    // The loaded subtitles are saved as they are now (including ones taken from YouTube), so a reload brings back exactly what was on screen
+    function persistSubtitles() {
+        const pack = subtitleList => JSON.stringify(subtitleList.map(cue => [cue.start, cue.end, cue.text]));
+        safeStorageSet('srt1_cues', pack(subs1));
+        safeStorageSet('srt2_cues', pack(subs2));
+    }
+
+    function restoreSavedSubtitles() {
+        const unpack = raw => {
+            if (raw === null) return null;
+            try { return JSON.parse(raw).map(cue => ({ start: cue[0], end: cue[1], text: cue[2] })); } catch (error) { return null; }
+        };
+        const savedCues1 = unpack(localStorage.getItem('srt1_cues'));
+        const savedCues2 = unpack(localStorage.getItem('srt2_cues'));
+        if (savedCues1 !== null || savedCues2 !== null) {
+            subs1 = savedCues1 || [];
+            subs2 = savedCues2 || [];
+            return;
+        }
+        // Older saves: raw SRT text (a dual SRT was never restored before)
+        const savedText1 = localStorage.getItem('srt1_text');
+        const savedText2 = localStorage.getItem('srt2_text');
+        const savedDualText = localStorage.getItem('dual_srt_text');
+        if (savedText1) subs1 = parseSRT(savedText1);
+        if (savedText2) subs2 = parseSRT(savedText2);
+        if (!savedText1 && !savedText2 && savedDualText) {
+            const result = parseDualSRT(savedDualText);
+            subs1 = result.subs1;
+            subs2 = result.subs2;
+        }
+    }
+
+    // ===== LIBRARY (every subtitle set that was ever loaded, kept in IndexedDB) =====
+    // Marks stay in local storage (tiny, read instantly at startup). The library keeps the subtitle TEXT, which can be large, so the export can list every file.
+    const LIBRARY_DATABASE_NAME = 'srt-player-library';
+    const LIBRARY_STORE_NAME = 'documents';
+    let libraryDatabasePromise = null;
+
+    function openLibraryDatabase() {
+        if (libraryDatabasePromise) return libraryDatabasePromise;
+        libraryDatabasePromise = new Promise((resolve, reject) => {
+            if (!window.indexedDB) { reject(new Error('IndexedDB is not available.')); return; }
+            const request = indexedDB.open(LIBRARY_DATABASE_NAME, 1);
+            request.onupgradeneeded = () => { request.result.createObjectStore(LIBRARY_STORE_NAME, { keyPath: 'key' }); };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        return libraryDatabasePromise;
+    }
+
+    async function libraryPut(documentRecord) {
+        const database = await openLibraryDatabase();
+        return new Promise((resolve, reject) => {
+            const transaction = database.transaction(LIBRARY_STORE_NAME, 'readwrite');
+            transaction.objectStore(LIBRARY_STORE_NAME).put(documentRecord);
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error);
+        });
+    }
+
+    async function libraryGetAll() {
+        const database = await openLibraryDatabase();
+        return new Promise((resolve, reject) => {
+            const request = database.transaction(LIBRARY_STORE_NAME, 'readonly').objectStore(LIBRARY_STORE_NAME).getAll();
+            request.onsuccess = () => resolve(request.result || []);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    // Asks the browser not to throw this app's saved data away when the phone is short on space
+    if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
+
+    function currentDocumentName() {
+        const names = [localStorage.getItem('srt1_name'), localStorage.getItem('srt2_name')].filter(Boolean);
+        if (names.length > 0) return names.join(' + ');
+        const dualName = localStorage.getItem('dual_srt_name');
+        if (dualName) return dualName;
+        const firstCue = subs1[0] || subs2[0];
+        return firstCue ? firstCue.text.slice(0, 40) : 'Untitled';
+    }
+
+    function documentKeyFor(topCues, bottomCues) {
+        return (topCues.length ? marksStorageKeyForSubtitles(topCues) : '') + '+' + (bottomCues.length ? marksStorageKeyForSubtitles(bottomCues) : '');
+    }
+
+    // Called after every load: keeps a copy of what is on screen so it can be exported (and later browsed) without the original file
+    function saveCurrentDocumentToLibrary() {
+        if (subs1.length === 0 && subs2.length === 0) return;
+        const pack = subtitleList => subtitleList.map(cue => [cue.start, cue.end, cue.text]);
+        libraryPut({
+            key: documentKeyFor(subs1, subs2),
+            name: currentDocumentName(),
+            top: pack(subs1),
+            bottom: pack(subs2),
+            lastOpened: Date.now()
+        }).catch(error => console.warn('Could not save to the library:', error));
+    }
+
+    // ===== EXPORT / IMPORT (one plain text file, tab separated, readable in any text editor or spreadsheet) =====
+    function oneLineOfText(text) { return String(text == null ? '' : text).replace(/[\t\r\n]+/g, ' ').trim(); }
+
+    function marksForTracks(topCues, bottomCues) {
+        const markedMilliseconds = new Set();
+        [topCues, bottomCues].forEach(trackCues => {
+            if (trackCues.length === 0) return;
+            const raw = localStorage.getItem(marksStorageKeyForSubtitles(trackCues));
+            if (raw === null) return;
+            try { JSON.parse(raw).forEach(start => markedMilliseconds.add(Math.round(start * 1000))); } catch (error) {}
+        });
+        return markedMilliseconds;
+    }
+
+    function buildExportText(documents) {
+        const pad = number => String(number).padStart(2, '0');
+        const now = new Date();
+        const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        const lines = [
+            '# SRT PLAYER PROGRESS',
+            '# Version\t1',
+            '# Exported\t' + stamp,
+            '# Files\t' + documents.length,
+            '# Lines that start with # are comments. Fields are separated by tabs.',
+            '# A line that starts with FILE begins a new file. The lines under it are its subtitles, in time order.',
+            '# MARKED: 1 = marked, 0 = not marked. TOP and BOTTOM are the two subtitle lines (BOTTOM can be empty).',
+            '# Import adds these files and marks to the ones already in the app. Nothing is deleted.',
+            ''
+        ];
+        documents.slice().sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0)).forEach(record => {
+            const sortedRows = buildRowsForDocument(record).rows;
+            lines.push(['FILE', oneLineOfText(record.name) || 'Untitled', sortedRows.length + ' cues', new Date(record.lastOpened || 0).toISOString()].join('\t'));
+            lines.push(['START', 'END', 'MARKED', 'TOP', 'BOTTOM'].join('\t'));
+            sortedRows.forEach(row => {
+                lines.push([toSrtTime(row.start), toSrtTime(row.end), row.marked ? '1' : '0', row.top, row.bottom].join('\t'));
+            });
+            lines.push('');
+        });
+        return lines.join('\n');
+    }
+
+    // Returns { documents: [{ name, lastOpened, rows: [{ start, end, marked, top, bottom }] }], skippedLines }
+    function parseExportText(text) {
+        const documents = [];
+        let current = null;
+        let skippedLines = 0;
+        text.replace(/^\uFEFF/, '').split(/\r?\n/).forEach(line => {
+            if (!line.trim() || line.startsWith('#')) return;
+            const fields = line.split('\t');
+            if (fields[0] === 'FILE') {
+                const parsedDate = new Date(fields[3] || '');
+                current = { name: fields[1] || 'Untitled', lastOpened: isNaN(parsedDate) ? Date.now() : parsedDate.getTime(), rows: [] };
+                documents.push(current);
+                return;
+            }
+            if (fields[0] === 'START') return;
+            const start = parseClock(fields[0]);
+            const end = parseClock(fields[1]);
+            if (!current || isNaN(start) || isNaN(end)) { skippedLines++; return; }
+            current.rows.push({ start, end, marked: (fields[2] || '').trim() === '1', top: fields[3] || '', bottom: fields[4] || '' });
+        });
+        return { documents, skippedLines };
+    }
+
+    async function exportProgress() {
+        let documents = [];
+        try { documents = await libraryGetAll(); } catch (error) { console.warn(error); }
+        if (documents.length === 0) { alert('Nothing to export yet. Load a subtitle file first.'); return; }
+        const pad = number => String(number).padStart(2, '0');
+        const now = new Date();
+        const fileName = `srt-player-progress-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.tsv`;
+        const blob = new Blob([buildExportText(documents)], { type: 'text/tab-separated-values;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    }
+
+    async function importProgressText(text) {
+        const { documents, skippedLines } = parseExportText(text);
+        if (documents.length === 0) { alert('No files found in that text. Is it a progress file exported from this app?'); return; }
+        let importedFiles = 0;
+        let importedMarks = 0;
+        for (const record of documents) {
+            const topCues = [];
+            const bottomCues = [];
+            const markedMilliseconds = new Set();
+            record.rows.forEach(row => {
+                if (row.top) topCues.push({ start: row.start, end: row.end, text: row.top });
+                if (row.bottom) bottomCues.push({ start: row.start, end: row.end, text: row.bottom });
+                if (row.marked) markedMilliseconds.add(Math.round(row.start * 1000));
+            });
+            if (topCues.length === 0 && bottomCues.length === 0) continue;
+
+            // Marks are added to the ones already saved for these subtitles
+            const combined = marksForTracks(topCues, bottomCues);
+            markedMilliseconds.forEach(milliseconds => combined.add(milliseconds));
+            const markList = JSON.stringify(Array.from(combined).sort((a, b) => a - b).map(milliseconds => milliseconds / 1000));
+            [topCues, bottomCues].forEach(trackCues => { if (trackCues.length) safeStorageSet(marksStorageKeyForSubtitles(trackCues), markList); });
+            importedMarks += markedMilliseconds.size;
+
+            try {
+                await libraryPut({
+                    key: documentKeyFor(topCues, bottomCues),
+                    name: record.name,
+                    top: topCues.map(cue => [cue.start, cue.end, cue.text]),
+                    bottom: bottomCues.map(cue => [cue.start, cue.end, cue.text]),
+                    lastOpened: record.lastOpened
+                });
+            } catch (error) { console.warn('Could not save an imported file to the library:', error); }
+            importedFiles++;
+        }
+        // The file on screen may have just received marks
+        loadMarksForCurrentSubtitles();
+        renderSubtitles();
+        alert('Imported ' + importedFiles + ' file' + (importedFiles === 1 ? '' : 's') + ' and ' + importedMarks + ' marks.' + (skippedLines ? '\n' + skippedLines + ' lines could not be read and were skipped.' : ''));
+    }
+
+    document.getElementById('exportProgressBtn').addEventListener('click', exportProgress);
+    document.getElementById('importProgressBtn').addEventListener('click', () => document.getElementById('importProgressFile').click());
+    document.getElementById('importProgressFile').addEventListener('change', event => {
+        const file = event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => importProgressText(String(reader.result));
+        reader.readAsText(file);
+    });
+
+    // ===== RECENT FILES BROWSER =====
+    // Lists every subtitle set kept in the library. Open one to read its text and see its marked lines, load it into the player without the SRT file, or delete it.
+    const recent = {
+        modal: document.getElementById('recent-modal'),
+        title: document.getElementById('recentTitle'),
+        back: document.getElementById('recentBackBtn'),
+        search: document.getElementById('recentSearch'),
+        toolbar: document.getElementById('recentToolbar'),
+        markedOnlyButton: document.getElementById('recentMarkedOnlyBtn'),
+        status: document.getElementById('recentStatus'),
+        list: document.getElementById('recentList'),
+        footerFirst: document.getElementById('recentFooterFirst'),
+        footerSecond: document.getElementById('recentFooterSecond'),
+        view: 'list',            // 'list' | 'detail'
+        documents: [],           // every library record, each with rows and counts filled in
+        openRecord: null,
+        markedOnly: false,
+        shown: 0
+    };
+    const RECENT_PAGE_SIZE = 150;
+
+    function recentElement(tag, className, text) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text != null) element.textContent = text;
+        return element;
+    }
+
+    function recentSetStatus(message, isError) {
+        recent.status.textContent = message || '';
+        recent.status.classList.toggle('error', !!isError);
+    }
+
+    // Rows (one per start time, top and bottom text together) and which of them are marked
+    function buildRowsForDocument(record) {
+        const topCues = (record.top || []).map(cue => ({ start: cue[0], end: cue[1], text: cue[2] }));
+        const bottomCues = (record.bottom || []).map(cue => ({ start: cue[0], end: cue[1], text: cue[2] }));
+        const markedMilliseconds = marksForTracks(topCues, bottomCues);
+        const rowsByMilliseconds = new Map();
+        const rowFor = cue => {
+            const milliseconds = Math.round(cue.start * 1000);
+            if (!rowsByMilliseconds.has(milliseconds)) rowsByMilliseconds.set(milliseconds, { start: cue.start, end: cue.end, top: '', bottom: '', marked: markedMilliseconds.has(milliseconds) });
+            const row = rowsByMilliseconds.get(milliseconds);
+            if (cue.end > row.end) row.end = cue.end;
+            return row;
+        };
+        topCues.forEach(cue => { rowFor(cue).top = oneLineOfText(cue.text); });
+        bottomCues.forEach(cue => { rowFor(cue).bottom = oneLineOfText(cue.text); });
+        const rows = Array.from(rowsByMilliseconds.values()).sort((a, b) => a.start - b.start);
+        return { rows, topCues, bottomCues };
+    }
+
+    async function recentReloadDocuments() {
+        let records = [];
+        try { records = await libraryGetAll(); } catch (error) { console.warn(error); }
+        records.sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
+        records.forEach(record => {
+            const built = buildRowsForDocument(record);
+            record.rows = built.rows;
+            record.topCues = built.topCues;
+            record.bottomCues = built.bottomCues;
+            record.markedCount = built.rows.filter(row => row.marked).length;
+        });
+        recent.documents = records;
+    }
+
+    async function recentShowStorageLine() {
+        let approximateBytes = 0;
+        recent.documents.forEach(record => { approximateBytes += JSON.stringify([record.top, record.bottom]).length * 2; });
+        let line = recent.documents.length + ' files, about ' + (approximateBytes / 1048576).toFixed(1) + ' MB of subtitle text';
+        try {
+            if (navigator.storage && navigator.storage.estimate) {
+                const estimate = await navigator.storage.estimate();
+                if (estimate.quota) line += '. Browser storage: ' + (estimate.usage / 1048576).toFixed(1) + ' MB used of ' + Math.round(estimate.quota / 1048576) + ' MB';
+            }
+        } catch (error) {}
+        return line;
+    }
+
+    function recentSetView(view) {
+        recent.view = view;
+        const inDetail = view === 'detail';
+        recent.back.style.display = inDetail ? '' : 'none';
+        recent.toolbar.style.display = inDetail ? 'flex' : 'none';
+        recent.search.placeholder = inDetail ? 'Search this file\'s text...' : 'Search names and subtitle text...';
+        recent.title.textContent = inDetail ? recent.openRecord.name : 'Recent files';
+        recent.footerFirst.textContent = inDetail ? 'Delete this file' : 'Delete all files';
+        recent.footerSecond.textContent = inDetail ? 'Delete file + marks' : 'Delete all + marks';
+        recent.markedOnlyButton.classList.toggle('active', recent.markedOnly);
+    }
+
+    async function recentRenderList() {
+        recentSetView('list');
+        recent.list.innerHTML = '';
+        const query = recent.search.value.trim().toLowerCase();
+        const matches = query
+            ? recent.documents.filter(record => record.name.toLowerCase().includes(query) || record.rows.some(row => row.top.toLowerCase().includes(query) || row.bottom.toLowerCase().includes(query)))
+            : recent.documents;
+        if (recent.documents.length === 0) {
+            recentSetStatus('Nothing here yet. Every subtitle file you load is kept here automatically.');
+            return;
+        }
+        recentSetStatus(await recentShowStorageLine());
+        if (matches.length === 0) { recent.list.appendChild(recentElement('div', 'pc-sub', 'No file matches that search.')); return; }
+        matches.forEach(record => {
+            const item = recentElement('div', 'pc-item');
+            const main = recentElement('div', 'pc-main');
+            main.appendChild(recentElement('div', 'pc-title', record.name));
+            const date = record.lastOpened ? new Date(record.lastOpened).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+            main.appendChild(recentElement('div', 'pc-sub', [record.rows.length + ' lines', record.markedCount + ' marked', date].filter(Boolean).join(' \u00b7 ')));
+            item.appendChild(main);
+            item.addEventListener('click', () => recentOpenDetail(record));
+            recent.list.appendChild(item);
+        });
+    }
+
+    function recentOpenDetail(record) {
+        recent.openRecord = record;
+        recent.markedOnly = false;
+        recent.search.value = '';
+        recent.shown = RECENT_PAGE_SIZE;
+        recentRenderDetail();
+    }
+
+    function recentRenderDetail() {
+        recentSetView('detail');
+        recent.list.innerHTML = '';
+        const record = recent.openRecord;
+        const query = recent.search.value.trim().toLowerCase();
+        let rows = record.rows;
+        if (recent.markedOnly) rows = rows.filter(row => row.marked);
+        if (query) rows = rows.filter(row => row.top.toLowerCase().includes(query) || row.bottom.toLowerCase().includes(query));
+        recentSetStatus(rows.length + ' of ' + record.rows.length + ' lines \u00b7 ' + record.markedCount + ' marked');
+        rows.slice(0, recent.shown).forEach(row => {
+            const element = recentElement('div', 'rc-row' + (row.marked ? ' marked' : ''));
+            element.appendChild(recentElement('div', 'rc-dot'));
+            const body = recentElement('div', 'pc-main');
+            body.appendChild(recentElement('div', 'rc-top', row.top || row.bottom));
+            if (row.top && row.bottom) body.appendChild(recentElement('div', 'rc-bottom', row.bottom));
+            element.appendChild(body);
+            element.appendChild(recentElement('div', 'rc-time', formatTime(row.start)));
+            recent.list.appendChild(element);
+        });
+        if (rows.length > recent.shown) {
+            const more = recentElement('button', 'pc-more', 'Show more (' + (rows.length - recent.shown) + ' left)');
+            more.addEventListener('click', () => { recent.shown += RECENT_PAGE_SIZE; recentRenderDetail(); });
+            recent.list.appendChild(more);
+        } else if (rows.length === 0) {
+            recent.list.appendChild(recentElement('div', 'pc-sub', 'No lines match.'));
+        }
+    }
+
+    // Puts a library file on the player screen, with its marks, without needing the SRT file or any audio
+    function recentLoadIntoPlayer(record) {
+        ['dual_srt_name', 'dual_srt_text', 'srt2_name', 'srt2_text', 'srt1_text'].forEach(key => localStorage.removeItem(key));
+        localStorage.setItem('srt1_name', record.name);
+        subs1 = record.topCues.map(cue => ({ start: cue.start, end: cue.end, text: cue.text }));
+        subs2 = record.bottomCues.map(cue => ({ start: cue.start, end: cue.end, text: cue.text }));
+        srtFile1.value = ''; srtFile2.value = ''; dualSrtFile.value = '';
+        buildTimeline();
+        subContainer.scrollTop = 0;
+        recent.modal.style.display = 'none';
+        if (fileRows[0] && fileRows[0].style.display !== 'none') toggleBtn.click();
+    }
+
+    async function libraryDelete(key) {
+        const database = await openLibraryDatabase();
+        return new Promise((resolve, reject) => {
+            const transaction = database.transaction(LIBRARY_STORE_NAME, 'readwrite');
+            transaction.objectStore(LIBRARY_STORE_NAME).delete(key);
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error);
+        });
+    }
+
+    async function libraryClear() {
+        const database = await openLibraryDatabase();
+        return new Promise((resolve, reject) => {
+            const transaction = database.transaction(LIBRARY_STORE_NAME, 'readwrite');
+            transaction.objectStore(LIBRARY_STORE_NAME).clear();
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error);
+        });
+    }
+
+    // An empty list is saved instead of removing the marks, so old marks saved under file names are not brought back by mistake
+    function recentEraseMarksOf(record) {
+        [record.topCues, record.bottomCues].forEach(trackCues => { if (trackCues.length) safeStorageSet(marksStorageKeyForSubtitles(trackCues), '[]'); });
+    }
+
+    function recentEraseAllMarks() {
+        const keysToRemove = [];
+        for (let index = 0; index < localStorage.length; index++) {
+            const key = localStorage.key(index);
+            if (key && (key.startsWith('srt_marks_') || key.startsWith('marks_'))) keysToRemove.push(key);
+        }
+        keysToRemove.forEach(key => localStorage.removeItem(key));
+    }
+
+    function recentRefreshScreen() {
+        loadMarksForCurrentSubtitles();
+        renderSubtitles();
+    }
+
+    async function recentDeleteOne(alsoMarks) {
+        const record = recent.openRecord;
+        const text = alsoMarks
+            ? 'Delete "' + record.name + '" and its marks?\n\nIts marks are shared with any other file that uses the same subtitle track. This cannot be undone.'
+            : 'Delete the saved text of "' + record.name + '"?\n\nIts marks are kept, and come back when you load the SRT again.';
+        if (!confirm(text)) return;
+        try { await libraryDelete(record.key); } catch (error) { console.warn(error); }
+        if (alsoMarks) { recentEraseMarksOf(record); recentRefreshScreen(); }
+        await recentReloadDocuments();
+        recent.openRecord = null;
+        recent.search.value = '';
+        recentRenderList();
+    }
+
+    async function recentDeleteAll(alsoMarks) {
+        if (recent.documents.length === 0) { alert('There is nothing to delete.'); return; }
+        const text = alsoMarks
+            ? 'Delete ALL ' + recent.documents.length + ' saved files AND every mark?\n\nThis cannot be undone. Export first if you want a backup.'
+            : 'Delete the saved text of all ' + recent.documents.length + ' files?\n\nYour marks are kept, and come back when you load an SRT again.';
+        if (!confirm(text)) return;
+        try { await libraryClear(); } catch (error) { console.warn(error); }
+        if (alsoMarks) { recentEraseAllMarks(); recentRefreshScreen(); }
+        await recentReloadDocuments();
+        recent.search.value = '';
+        recentRenderList();
+    }
+
+    document.getElementById('openRecentBtn').addEventListener('click', async () => {
+        recent.modal.style.display = 'flex';
+        recent.openRecord = null;
+        recent.search.value = '';
+        recentSetStatus('Loading...');
+        await recentReloadDocuments();
+        recentRenderList();
+    });
+    document.getElementById('closeRecentModalBtn').addEventListener('click', () => { recent.modal.style.display = 'none'; });
+    recent.back.addEventListener('click', () => { recent.search.value = ''; recentRenderList(); });
+    recent.search.addEventListener('input', () => {
+        if (recent.view === 'detail') { recent.shown = RECENT_PAGE_SIZE; recentRenderDetail(); } else { recentRenderList(); }
+    });
+    recent.markedOnlyButton.addEventListener('click', () => {
+        recent.markedOnly = !recent.markedOnly;
+        recent.shown = RECENT_PAGE_SIZE;
+        recentRenderDetail();
+    });
+    document.getElementById('recentOpenBtn').addEventListener('click', () => { if (recent.openRecord) recentLoadIntoPlayer(recent.openRecord); });
+    recent.footerFirst.addEventListener('click', () => { if (recent.view === 'detail') recentDeleteOne(false); else recentDeleteAll(false); });
+    recent.footerSecond.addEventListener('click', () => { if (recent.view === 'detail') recentDeleteOne(true); else recentDeleteAll(true); });
 
     function parseSRT(data) {
         const cleaned = data.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
@@ -1074,11 +1670,10 @@
         });
 
         masterTimeline = Array.from(timeMap.values()).sort((a, b) => a.start - b.start);
-        
+        loadMarksForCurrentSubtitles();
+        persistSubtitles();
+        saveCurrentDocumentToLibrary();
         renderSubtitles();
-        if (mostRecentFileName) {
-            loadMarksForFile(mostRecentFileName);
-        }
     }
 
     function renderSubtitles() {
@@ -1088,6 +1683,7 @@
             row.className = 'sub-row';
             row.dataset.index = index;
             if (item.marked && filterActive) row.classList.add('marked-row');
+            if (filterActive && !item.marked) row.classList.add('hidden-by-filter');
 
             const markerBtn = document.createElement('button');
             markerBtn.className = 'marker-btn' + (item.marked ? ' marked' : '');
@@ -1501,6 +2097,7 @@
                                     const markerBtn = activeRow.querySelector('.marker-btn');
                                     if (markerBtn) markerBtn.classList.toggle('marked', item.marked);
                                     if (filterActive) activeRow.classList.toggle('hidden-by-filter', !item.marked);
+                                    saveMarks();
                                 }
                             }
                         } else if (cleanCommand === "go back" || cleanCommand === "next") {
@@ -1639,7 +2236,7 @@ function cleanCueText(s) {
 // Accepts SRT or WebVTT text, returns clean SRT (what parseSRT() expects).
 function timedTextToSrt(raw) {
     const text = String(raw).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-    const timing = /((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?)\s*-->\s*((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?)/;
+    const timing = /((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?)\s*-{2}>\s*((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?)/;
     const out = [];
     for (const block of text.split(/\n{2,}/)) {
         const lines = block.split('\n');
