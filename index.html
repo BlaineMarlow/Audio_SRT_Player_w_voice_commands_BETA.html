@@ -82,7 +82,7 @@
 
         #youtube-container {
             position: fixed;
-            top: 45px; /* Height of minimized tray top bar */
+            top: calc(45px + var(--tools-extra)); /* Height of minimized tray top bar (plus the tools panel when it is open) */
             left: 0;
             width: 100%;
             height: 250px;
@@ -100,8 +100,9 @@
         #filter-btn:hover { background: #3f3f46; }
         #filter-btn.active { background: #1b3a26; color: #4ade80; border-color: #22c55e; }
 
-        #subtitle-container { flex-grow: 1; margin-top: 55px; margin-bottom: 65px; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; background: #121212; }
-        #subtitle-container.yt-active { margin-top: 300px; } /* Push down when YT player visible */
+        :root { --tools-extra: 0px; }
+        #subtitle-container { flex-grow: 1; margin-top: calc(55px + var(--tools-extra)); margin-bottom: 65px; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; background: #121212; }
+        #subtitle-container.yt-active { margin-top: calc(300px + var(--tools-extra)); } /* Push down when YT player visible */
         
         .sub-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; transition: background 0.2s; cursor: pointer; }
         .sub-row:hover { background: #1a1a1a; }
@@ -304,6 +305,52 @@
         .rc-time { font-size: 12px; color: #71717a; font-family: monospace; flex-shrink: 0; margin-top: 3px; }
         #recentMarkedOnlyBtn.active { background: #1b3a26; color: #4ade80; border-color: #22c55e; }
         .rc-danger { color: #ff4d4d; }
+
+        /* ===== Tools menu, Workshop, pause-per-line button ===== */
+        .tray-top-row { display: flex; align-items: center; justify-content: space-between; position: relative; }
+        #tools-btn { background: #333; color: #e0e0e0; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+        #tools-btn:hover { background: #444; }
+        #tools-btn.open { background: #1e3a5f; color: #bfdbfe; }
+        /* The tools stay on screen as a row of buttons under the top bar until the Tools button is pressed again.
+           --tools-extra (set by the script) is the height the panel takes, so the lists start below it. */
+        #tools-menu { display: none; flex-wrap: wrap; gap: 6px; }
+        #tools-menu.open { display: flex; }
+        .tools-item { background: #27272a; color: #d4d4d8; border: 1px solid #3f3f46; border-radius: 16px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+        .tools-item:hover:not([disabled]) { background: #3f3f46; }
+        .tools-item[disabled] { opacity: 0.35; cursor: default; }
+        .tools-item.on { background: #1e3a5f; color: #bfdbfe; border-color: #93c5fd; }
+        .tools-hint { flex-basis: 100%; font-size: 11px; color: #71717a; min-height: 14px; }
+
+        /* The Workshop button sits right above Filter Marked, the same width and shape (the width of whichever text is longer) */
+        #view-stack { position: relative; }
+        #workshop-btn { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 6px; background: #27272a; color: #d4d4d8; border: 1px solid #3f3f46; padding: 6px 0; border-radius: 20px; font-size: 13px; cursor: pointer; z-index: 101; pointer-events: auto; }
+        #workshop-btn:hover { background: #3f3f46; }
+        #workshop-btn.active { background: #1b3a26; color: #4ade80; border-color: #22c55e; }
+
+        #workshop-container { display: none; flex-grow: 1; margin-top: calc(55px + var(--tools-extra)); margin-bottom: 65px; overflow-y: auto; padding: 15px; flex-direction: column; gap: 10px; background: #121212; }
+        #workshop-container.shown { display: flex; }
+        #workshop-container.yt-active { margin-top: calc(300px + var(--tools-extra)); }
+        .ws-empty { color: #71717a; text-align: center; padding: 30px 10px; font-size: 14px; }
+        .ws-banner { position: sticky; top: 0; z-index: 5; background: #0f1b2d; border: 1px solid #93c5fd; color: #bfdbfe; border-radius: 10px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+        .ws-banner span { flex: 1; }
+        .ws-btn { background: #27272a; color: #d4d4d8; border: 1px solid #3f3f46; padding: 6px 12px; border-radius: 16px; font-size: 13px; cursor: pointer; }
+        .ws-btn.primary { background: #1e3a5f; color: #bfdbfe; border-color: #93c5fd; }
+        .sub-row.ws-picked { background: #172554; outline: 1px solid #93c5fd; }
+        .sub-row.ws-selected .sub-line-top { color: #93c5fd; font-weight: bold; }
+        .sub-row.ws-selected .sub-line-bottom { color: #60a5fa; font-weight: bold; }
+        .marker-btn.edited::after { border-color: #ef4444; background: #ef4444; }
+        .sub-row.unmarked-pending { opacity: 0.4; }
+        .ws-meta { font-size: 11px; color: #71717a; font-family: monospace; }
+        .ws-original-block + .ws-original-block { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #3f3f46; }
+        .ws-editor textarea { width: 100%; box-sizing: border-box; background: #0b0b0c; color: #e4e4e7; border: 1px solid #3f3f46; border-radius: 8px; padding: 8px; font-family: inherit; resize: none; overflow: hidden; }
+        .ws-editor .ed-top { font-size: 20px; }
+        .ws-editor .ed-bottom { font-size: 18px; }
+        .ws-editor-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        #pause-line-btn { position: absolute; right: 46px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: transparent; border: none; padding: 0; cursor: pointer; pointer-events: auto; }
+        #pause-line-btn svg { width: 20px; height: 20px; fill: none; stroke: #71717a; stroke-width: var(--icon-stroke); stroke-linejoin: round; stroke-linecap: round; transition: stroke 0.15s, filter 0.15s; }
+        /* ADJUSTABLE: the lighter azure and the tight glow of the pause-per-line button when it is on */
+        #pause-line-btn.on svg { stroke: #93c5fd; filter: drop-shadow(0 0 2px #93c5fd) drop-shadow(0 0 5px rgba(147, 197, 253, 0.55)); }
     </style>
 </head>
 <body>
@@ -312,6 +359,15 @@
     <div class="tray-top-row">
         <button id="toggle-file-tray">minimize</button>
         <audio id="audioPlayer" controls></audio>
+        <button id="tools-btn" type="button">Tools</button>
+    </div>
+    <div id="tools-menu">
+        <button class="tools-item" id="tool-edit" type="button">Edit</button>
+        <button class="tools-item" id="tool-join" type="button">Join</button>
+        <button class="tools-item" id="tool-split" type="button">Split</button>
+        <button class="tools-item" id="tool-original" type="button">Show original</button>
+        <button class="tools-item" id="tool-restore" type="button">Restore original</button>
+        <div class="tools-hint" id="tools-hint"></div>
     </div>
     
     <div class="file-row">
@@ -376,6 +432,7 @@
 </div>
 
 <div id="subtitle-container"></div>
+<div id="workshop-container"></div>
 
 <!-- Extract Subtitles Modal Overlay -->
 <div id="srt-modal" class="modal-overlay">
@@ -488,13 +545,19 @@
 
 <div class="bottom-bar">
     <div class="action-row">
-        <button id="filter-btn">Filter Marked</button>
+        <div id="view-stack">
+            <button id="workshop-btn" type="button">Workshop</button>
+            <button id="filter-btn">Filter Marked</button>
+        </div>
         <button id="follow-playback-btn">Follow Playback</button>
         <button id="copy-cc-btn">Copy CC</button>
         <button id="copy-all-btn" style="display: none;">Copy All</button>
     </div>
     <div class="play-bar" id="playBar">
         <div id="timeDisplay">0:00 / 0:00</div>
+        <button id="pause-line-btn" type="button" title="Pause at the end of every line (main view)">
+            <svg viewBox="0 0 24 24"><polygon points="3,5 12,12 3,19"></polygon><rect x="14.5" y="5" width="3" height="14" rx="1"></rect><rect x="19.5" y="5" width="3" height="14" rx="1"></rect></svg>
+        </button>
         <div id="voice-status" style="cursor: pointer; pointer-events: auto;">
             <svg id="mic-icon" class="play-icon" viewBox="0 0 24 24" style="width: 20px; height: 20px; stroke: #71717a;">
                 <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
@@ -537,6 +600,9 @@
     const filterBtn = document.getElementById('filter-btn');
     const copyCcBtn = document.getElementById('copy-cc-btn');
     const playBar = document.getElementById('playBar');
+    const workshopContainer = document.getElementById('workshop-container');
+    const workshopBtn = document.getElementById('workshop-btn');
+    const pauseLineBtn = document.getElementById('pause-line-btn');
 
     const ytUrlInput = document.getElementById('ytUrlInput');
     const pasteYtBtn = document.getElementById('pasteYtBtn');
@@ -602,6 +668,9 @@
 
         ytContainer.style.display = 'block';
         subContainer.classList.add('yt-active');
+        workshopContainer.classList.add('yt-active');
+        currentVideoKey = 'youtube:' + videoId;
+        autoLoadPairedSubtitles(currentVideoKey);
 
         if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
             ytPlayer.loadVideoById(videoId);
@@ -631,8 +700,10 @@
             ytPlayer = null;
         }
         ytUrlInput.value = '';
+        currentVideoKey = null;
         ytContainer.style.display = 'none';
         subContainer.classList.remove('yt-active');
+        workshopContainer.classList.remove('yt-active');
     });
 
     // --- NATIVE CAPTION EXTRACTION ---
@@ -871,7 +942,15 @@
     let subs2 = [];
     let masterTimeline = [];
     let filterActive = false;
+    let viewMode = 'main';                 // 'main' | 'marked' (Filter Marked) | 'workshop'
+    let pinnedIndex = null;                // the one line the person picked (tap, voice command or pause at its end); only it is highlighted
+    let pinSetAt = 0;
+    const PIN_TOLERANCE_SECONDS = 0.05;    // ADJUSTABLE: how far from the line's edges the pick still holds while paused
+    const PIN_GRACE_MS = 900;              // ADJUSTABLE: right after a pick the highlight holds, even if the video player has not caught up yet
+    let pausePerLine = localStorage.getItem('pause_per_line') === '1';
     let mostRecentFileName = localStorage.getItem('mostRecentFileName') || '';
+    let currentAudioKey = null;   // the audio file loaded this session (name and size), used to pair it with subtitles
+    let currentVideoKey = null;   // the YouTube video loaded this session
 
     // Auto-load saved SRT content and marks on startup
     window.addEventListener('DOMContentLoaded', () => {
@@ -880,6 +959,7 @@
         if (subs1.length > 0 || subs2.length > 0) {
             buildTimeline();
         }
+        restoreViewMode();
     });
 
     if (playBar) {
@@ -944,6 +1024,8 @@
         const file = e.target.files[0];
         if (file) {
             audioPlayer.src = URL.createObjectURL(file);
+            currentAudioKey = 'audio:' + file.name + '|' + file.size;
+            autoLoadPairedSubtitles(currentAudioKey);
             mostRecentFileName = file.name;
             localStorage.setItem('mostRecentFileName', mostRecentFileName);
             localStorage.setItem('audio_name', file.name);
@@ -1015,6 +1097,7 @@
     document.getElementById('removeAudioBtn').addEventListener('click', () => {
         audioPlayer.src = '';
         audioFile.value = '';
+        currentAudioKey = null;
         localStorage.removeItem('audio_name');
     });
 
@@ -1237,6 +1320,56 @@
         }).catch(error => console.warn('Could not save to the library:', error));
     }
 
+    // ===== PAIRING: which saved subtitles go with which audio file or YouTube video =====
+    // Loading an audio file or a video that has a pairing loads its saved subtitles (and so its marks) automatically.
+    // Loading any subtitles while audio or a video is loaded makes them that media's pairing (an older pairing is overwritten).
+    // An audio file is recognised by its name and size, a video by its YouTube id.
+    function readMediaPairings() {
+        try { return JSON.parse(localStorage.getItem('media_pairings') || '{}') || {}; } catch (error) { return {}; }
+    }
+
+    function savePairingsForCurrentMedia() {
+        if (subs1.length === 0 && subs2.length === 0) return;
+        const mediaKeys = [currentAudioKey, currentVideoKey].filter(Boolean);
+        if (mediaKeys.length === 0) return;
+        const documentKey = documentKeyFor(subs1, subs2);
+        const pairings = readMediaPairings();
+        let changed = false;
+        mediaKeys.forEach(mediaKey => { if (pairings[mediaKey] !== documentKey) { pairings[mediaKey] = documentKey; changed = true; } });
+        if (changed) safeStorageSet('media_pairings', JSON.stringify(pairings));
+    }
+
+    async function libraryGetOne(key) {
+        const database = await openLibraryDatabase();
+        return new Promise((resolve, reject) => {
+            const request = database.transaction(LIBRARY_STORE_NAME, 'readonly').objectStore(LIBRARY_STORE_NAME).get(key);
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    // Puts a saved subtitle set on screen (no modal, tray left as it is)
+    function applyLibraryRecordToPlayer(record) {
+        ['dual_srt_name', 'dual_srt_text', 'srt2_name', 'srt2_text', 'srt1_text'].forEach(key => localStorage.removeItem(key));
+        localStorage.setItem('srt1_name', record.name);
+        subs1 = (record.top || []).map(cue => ({ start: cue[0], end: cue[1], text: cue[2] }));
+        subs2 = (record.bottom || []).map(cue => ({ start: cue[0], end: cue[1], text: cue[2] }));
+        srtFile1.value = ''; srtFile2.value = ''; dualSrtFile.value = '';
+        buildTimeline();
+        subContainer.scrollTop = 0;
+    }
+
+    async function autoLoadPairedSubtitles(mediaKey) {
+        const documentKey = readMediaPairings()[mediaKey];
+        if (!documentKey) return;
+        try {
+            const record = await libraryGetOne(documentKey);
+            if (!record) return;                                  // its text was deleted from the library
+            if (mediaKey !== currentAudioKey && mediaKey !== currentVideoKey) return;   // the media was changed while this was loading
+            applyLibraryRecordToPlayer(record);
+        } catch (error) { console.warn('Could not load the paired subtitles:', error); }
+    }
+
     // ===== EXPORT / IMPORT (one plain text file, tab separated, readable in any text editor or spreadsheet) =====
     // Spreadsheets quote any cell that contains a double quote ("" inside) when you copy it. Writing those cells the same way makes the text survive a trip through Sheets.
     function encodeField(text) {
@@ -1273,16 +1406,25 @@
             '# Lines that start with # are comments. Fields are separated by tabs.',
             '# A line that starts with FILE begins a new file. The lines under it are its subtitles, in time order.',
             '# MARKED: 1 = marked, 0 = not marked. TOP and BOTTOM are the two subtitle lines (BOTTOM can be empty).',
+            '# A MEDIA line under a file names the audio file (name|size in bytes) or YouTube video that loads this file automatically.',
+            '# A CARD line (Workshop) is a card that was edited, joined or split. SOURCES = start times (milliseconds) of the lines it was made from; RANGES = the parts of the audio it plays (start-end in seconds, parts separated by ;).',
             '# Import adds these files and marks to the ones already in the app. Nothing is deleted.',
             ''
         ];
+        const pairings = readMediaPairings();
         documents.slice().sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0)).forEach(record => {
             const sortedRows = buildRowsForDocument(record).rows;
             lines.push(['FILE', encodeField(oneLineOfText(record.name) || 'Untitled'), sortedRows.length + ' cues', new Date(record.lastOpened || 0).toISOString()].join('\t'));
+            Object.keys(pairings).filter(mediaKey => pairings[mediaKey] === record.key).forEach(mediaKey => lines.push(['MEDIA', encodeField(oneLineOfText(mediaKey))].join('\t')));
             lines.push(['START', 'END', 'MARKED', 'TOP', 'BOTTOM'].join('\t'));
             sortedRows.forEach(row => {
                 lines.push([toSrtTime(row.start), toSrtTime(row.end), row.marked ? '1' : '0', encodeField(row.top), encodeField(row.bottom)].join('\t'));
             });
+            const cards = readWorkshopCardsForDocumentKey(record.key);
+            if (cards.length) {
+                lines.push(['CARDS', 'ID', 'SOURCES', 'RANGES', 'TOP', 'BOTTOM'].join('\t'));
+                cards.forEach(card => lines.push(['CARD', card.id, card.sources.join(','), card.ranges.map(range => range[0].toFixed(3) + '-' + range[1].toFixed(3)).join(';'), encodeField(oneLineOfText(card.text1)), encodeField(oneLineOfText(card.text2))].join('\t')));
+            }
             lines.push('');
         });
         return lines.join('\n');
@@ -1298,11 +1440,23 @@
             const fields = line.split('\t').map(decodeField);
             if (fields[0] === 'FILE') {
                 const parsedDate = new Date(fields[3] || '');
-                current = { name: fields[1] || 'Untitled', lastOpened: isNaN(parsedDate) ? Date.now() : parsedDate.getTime(), rows: [] };
+                current = { name: fields[1] || 'Untitled', lastOpened: isNaN(parsedDate) ? Date.now() : parsedDate.getTime(), rows: [], media: [], cards: [] };
                 documents.push(current);
                 return;
             }
-            if (fields[0] === 'START') return;
+            if (fields[0] === 'MEDIA') { if (current && fields[1]) current.media.push(fields[1]); return; }
+            if (fields[0] === 'START' || fields[0] === 'CARDS') return;
+            if (fields[0] === 'CARD') {
+                const card = sanitizeWorkshopCard({
+                    id: fields[1],
+                    sources: (fields[2] || '').split(',').filter(Boolean),
+                    ranges: (fields[3] || '').split(';').filter(Boolean).map(part => part.split('-')),
+                    text1: fields[4] || '',
+                    text2: fields[5] || ''
+                });
+                if (current && card) current.cards.push(card); else skippedLines++;
+                return;
+            }
             const start = parseClock(fields[0]);
             const end = parseClock(fields[1]);
             if (!current || isNaN(start) || isNaN(end)) { skippedLines++; return; }
@@ -1362,6 +1516,7 @@
         if (documents.length === 0) { alert('No files found in that text. Is it a progress file exported from this app?'); return; }
         let importedFiles = 0;
         let importedMarks = 0;
+        let importedCards = 0;
         for (const record of documents) {
             const topCues = [];
             const bottomCues = [];
@@ -1389,12 +1544,26 @@
                     lastOpened: record.lastOpened
                 });
             } catch (error) { console.warn('Could not save an imported file to the library:', error); }
+            if (record.cards.length) {
+                const documentKey = documentKeyFor(topCues, bottomCues);
+                const byId = new Map(readWorkshopCardsForDocumentKey(documentKey).map(card => [card.id, card]));
+                record.cards.forEach(card => byId.set(card.id, card));
+                safeStorageSet(workshopStorageKeyForDocumentKey(documentKey), JSON.stringify(Array.from(byId.values())));
+                importedCards += record.cards.length;
+            }
+            if (record.media.length) {
+                const pairings = readMediaPairings();
+                record.media.forEach(mediaKey => { pairings[mediaKey] = documentKeyFor(topCues, bottomCues); });
+                safeStorageSet('media_pairings', JSON.stringify(pairings));
+            }
             importedFiles++;
         }
         // The file on screen may have just received marks
         loadMarksForCurrentSubtitles();
+        loadWorkshopForCurrentSubtitles();
         renderSubtitles();
-        alert('Imported ' + importedFiles + ' file' + (importedFiles === 1 ? '' : 's') + ' and ' + importedMarks + ' marks.' + (skippedLines ? '\n' + skippedLines + ' lines could not be read and were skipped.' : ''));
+        renderWorkshop();
+        alert('Imported ' + importedFiles + ' file' + (importedFiles === 1 ? '' : 's') + ', ' + importedMarks + ' marks' + (importedCards ? ' and ' + importedCards + ' Workshop card' + (importedCards === 1 ? '' : 's') : '') + '.' + (skippedLines ? '\n' + skippedLines + ' lines could not be read and were skipped.' : ''));
     }
 
     document.getElementById('exportProgressBtn').addEventListener('click', exportProgress);
@@ -1604,20 +1773,23 @@
     // An empty list is saved instead of removing the marks, so old marks saved under file names are not brought back by mistake
     function recentEraseMarksOf(record) {
         [record.topCues, record.bottomCues].forEach(trackCues => { if (trackCues.length) safeStorageSet(marksStorageKeyForSubtitles(trackCues), '[]'); });
+        localStorage.removeItem(workshopStorageKeyForDocumentKey(documentKeyFor(record.topCues, record.bottomCues)));
     }
 
     function recentEraseAllMarks() {
         const keysToRemove = [];
         for (let index = 0; index < localStorage.length; index++) {
             const key = localStorage.key(index);
-            if (key && (key.startsWith('srt_marks_') || key.startsWith('marks_'))) keysToRemove.push(key);
+            if (key && (key.startsWith('srt_marks_') || key.startsWith('marks_') || key.startsWith('srt_workshop_'))) keysToRemove.push(key);
         }
         keysToRemove.forEach(key => localStorage.removeItem(key));
     }
 
     function recentRefreshScreen() {
         loadMarksForCurrentSubtitles();
+        loadWorkshopForCurrentSubtitles();
         renderSubtitles();
+        renderWorkshop();
     }
 
     async function recentDeleteOne(alsoMarks) {
@@ -1627,6 +1799,9 @@
             : 'Delete the saved text of "' + record.name + '"?\n\nIts marks are kept, and come back when you load the SRT again.';
         if (!confirm(text)) return;
         try { await libraryDelete(record.key); } catch (error) { console.warn(error); }
+        const pairings = readMediaPairings();
+        Object.keys(pairings).forEach(mediaKey => { if (pairings[mediaKey] === record.key) delete pairings[mediaKey]; });
+        safeStorageSet('media_pairings', JSON.stringify(pairings));
         if (alsoMarks) { recentEraseMarksOf(record); recentRefreshScreen(); }
         await recentReloadDocuments();
         recent.openRecord = null;
@@ -1641,6 +1816,7 @@
             : 'Delete the saved text of all ' + recent.documents.length + ' files?\n\nYour marks are kept, and come back when you load an SRT again.';
         if (!confirm(text)) return;
         try { await libraryClear(); } catch (error) { console.warn(error); }
+        localStorage.removeItem('media_pairings');
         if (alsoMarks) { recentEraseAllMarks(); recentRefreshScreen(); }
         await recentReloadDocuments();
         recent.search.value = '';
@@ -1735,9 +1911,15 @@
 
         masterTimeline = Array.from(timeMap.values()).sort((a, b) => a.start - b.start);
         loadMarksForCurrentSubtitles();
+        loadWorkshopForCurrentSubtitles();
+        if (viewMode !== 'main') loadPendingMarks();
+        resetWorkshopState();
+        pinnedIndex = null;
         persistSubtitles();
         saveCurrentDocumentToLibrary();
+        savePairingsForCurrentMedia();
         renderSubtitles();
+        renderWorkshop();
     }
 
     function renderSubtitles() {
@@ -1747,18 +1929,15 @@
             row.className = 'sub-row';
             row.dataset.index = index;
             if (item.marked && filterActive) row.classList.add('marked-row');
-            if (filterActive && !item.marked) row.classList.add('hidden-by-filter');
+            if (filterActive && !(item.marked || item.keptUntilExit)) row.classList.add('hidden-by-filter');
+            if (item.keptUntilExit && !item.marked) row.classList.add('unmarked-pending');
 
             const markerBtn = document.createElement('button');
             markerBtn.className = 'marker-btn' + (item.marked ? ' marked' : '');
             markerBtn.title = 'Mark subtitle';
             markerBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                item.marked = !item.marked;
-                markerBtn.classList.toggle('marked', item.marked);
-                if (filterActive) row.classList.toggle('hidden-by-filter', !item.marked);
-
-                saveMarks();
+                setMarkedState(index, !item.marked);
             });
 
             const contentDiv = document.createElement('div');
@@ -1798,26 +1977,675 @@
         });
     }
 
-    filterBtn.addEventListener('click', () => {
-        filterActive = !filterActive;
+    // ===== VIEWS: main list, Filter Marked, Workshop =====
+    // A line that is unmarked while Filter Marked is open stays on screen (dimmed) until that view is left
+    function setMarkedState(index, nowMarked) {
+        const item = masterTimeline[index];
+        if (!item) return;
+        item.marked = nowMarked;
+        item.keptUntilExit = (viewMode !== 'main' && !nowMarked);
+        const row = subContainer.children[index];
+        if (row) {
+            const markerBtn = row.querySelector('.marker-btn');
+            if (markerBtn) markerBtn.classList.toggle('marked', nowMarked);
+            row.classList.toggle('unmarked-pending', item.keptUntilExit);
+            row.classList.toggle('hidden-by-filter', viewMode === 'marked' && !(item.marked || item.keptUntilExit));
+        }
+        saveMarks();
+        savePendingMarks();
+        if (viewMode === 'workshop') renderWorkshop();
+    }
+
+    // Lines unmarked but still shown (pending removal) are saved too, so a reload brings them back until the view is left
+    let pendingStorageKey = null;
+
+    function savePendingMarks() {
+        if (!pendingStorageKey) return;
+        const pendingStarts = masterTimeline.filter(item => item.keptUntilExit && !item.marked).map(cueMilliseconds);
+        if (pendingStarts.length === 0) localStorage.removeItem(pendingStorageKey);
+        else safeStorageSet(pendingStorageKey, JSON.stringify(pendingStarts));
+    }
+
+    function loadPendingMarks() {
+        if (!pendingStorageKey) return;
+        let pendingStarts = [];
+        try { pendingStarts = JSON.parse(localStorage.getItem(pendingStorageKey) || '[]'); } catch (error) {}
+        const wanted = new Set(pendingStarts);
+        masterTimeline.forEach(item => { item.keptUntilExit = !item.marked && wanted.has(cueMilliseconds(item)); });
+    }
+
+    // After a reload the same screen comes back (main, Filter Marked or Workshop)
+    function restoreViewMode() {
+        let saved = 'main';
+        try { saved = localStorage.getItem('view_mode') || 'main'; } catch (error) {}
+        if (saved !== 'marked' && saved !== 'workshop') saved = 'main';
+        if (saved === 'main') { if (pendingStorageKey) localStorage.removeItem(pendingStorageKey); return; }
+        loadPendingMarks();
+        setViewMode(saved, true);
+    }
+
+    function setViewMode(newMode, keepPending) {
+        if (newMode === viewMode) return;
+        stopWorkshopPlayer();
+        resetWorkshopModes();
+        clearTimeout(markedPauseTimeout);
+        markedPauseTimeout = null;
+        if (!keepPending) {
+            masterTimeline.forEach(item => { item.keptUntilExit = false; });
+            if (pendingStorageKey) localStorage.removeItem(pendingStorageKey);
+        }
+
+        viewMode = newMode;
+        try { localStorage.setItem('view_mode', newMode); } catch (error) {}
+        filterActive = (newMode === 'marked');
         filterBtn.classList.toggle('active', filterActive);
+        workshopBtn.classList.toggle('active', newMode === 'workshop');
+
         const rows = subContainer.children;
         for (let i = 0; i < rows.length; i++) {
-            const isMarked = masterTimeline[i].marked;
-            if (filterActive && !isMarked) {
-                rows[i].classList.add('hidden-by-filter');
-            } else {
-                rows[i].classList.remove('hidden-by-filter');
-            }
+            const item = masterTimeline[i];
+            rows[i].classList.toggle('unmarked-pending', !!item.keptUntilExit && !item.marked);
+            rows[i].classList.toggle('hidden-by-filter', filterActive && !(item.marked || item.keptUntilExit));
         }
-        updateFollowButtonVisibility();
 
-        if (filterActive) {
-            copyAllBtn.style.setProperty('display', 'inline-block', 'important');
-        } else {
-            copyAllBtn.style.setProperty('display', 'none', 'important');
-        }
+        subContainer.style.display = (newMode === 'workshop') ? 'none' : '';
+        workshopContainer.classList.toggle('shown', newMode === 'workshop');
+
+        copyAllBtn.style.setProperty('display', newMode === 'main' ? 'none' : 'inline-block', 'important');
+
+        updateFollowButtonVisibility();
+        updatePauseLineButtonLook();
+        updateToolsMenu();
+        if (newMode === 'workshop') renderWorkshop();
+    }
+
+    filterBtn.addEventListener('click', () => {
+        setViewMode(viewMode === 'marked' ? 'main' : 'marked');
     });
+
+    workshopBtn.addEventListener('click', () => {
+        setViewMode(viewMode === 'workshop' ? 'main' : 'workshop');
+    });
+
+    // ===== PAUSE AT THE END OF EVERY LINE (main view only) =====
+    function updatePauseLineButtonLook() {
+        pauseLineBtn.classList.toggle('on', pausePerLine);
+        pauseLineBtn.style.display = (viewMode === 'main') ? '' : 'none';
+    }
+
+    pauseLineBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        pausePerLine = !pausePerLine;
+        try { localStorage.setItem('pause_per_line', pausePerLine ? '1' : '0'); } catch (error) {}
+        if (!pausePerLine && viewMode === 'main') { clearTimeout(markedPauseTimeout); markedPauseTimeout = null; }
+        updatePauseLineButtonLook();
+    });
+    updatePauseLineButtonLook();
+
+    function shouldPauseAtEndOfLine(item) {
+        if (viewMode === 'marked') return item.marked || item.keptUntilExit;
+        if (viewMode === 'main') return pausePerLine;
+        return false;
+    }
+
+    // ===== WORKSHOP =====
+    // Every marked line shows up here as a card. A card you edit, join or split becomes your own (red dot) and stays even if its source lines are unmarked.
+    // The original subtitles are never changed: edited cards are stored separately and matched to the lines they came from by start time.
+    const WORKSHOP_CONNECTED_GAP_SECONDS = 0.6;   // ADJUSTABLE: parts closer together than this play straight through without a jump
+    let workshopCards = [];            // { id, sources: [start in milliseconds], ranges: [[start, end]], text1, text2 }
+    let workshopStorageKey = null;
+    let workshopSelectedKey = null;
+    let workshopMode = 'browse';       // 'browse' | 'join' | 'edit' | 'split'
+    let workshopEditKey = null;
+    let workshopPicks = new Set();
+    let workshopOriginalKey = null;    // the one card that is showing its original lines (only ever the selected card)
+    let workshopPlayer = null;         // { ranges, index, timer, graceUntil }
+
+    function workshopStorageKeyForDocumentKey(documentKey) {
+        return 'srt_workshop_' + hashText(documentKey);
+    }
+
+    function sanitizeWorkshopCard(card) {
+        if (!card || typeof card !== 'object') return null;
+        const sources = Array.isArray(card.sources) ? card.sources.map(Number).filter(Number.isFinite) : [];
+        const ranges = Array.isArray(card.ranges) ? card.ranges.map(range => [Number(range[0]), Number(range[1])]).filter(range => Number.isFinite(range[0]) && Number.isFinite(range[1])) : [];
+        if (!card.id || sources.length === 0 || ranges.length === 0) return null;
+        return { id: String(card.id), sources, ranges, text1: String(card.text1 || ''), text2: String(card.text2 || '') };
+    }
+
+    function readWorkshopCardsForDocumentKey(documentKey) {
+        try {
+            const raw = localStorage.getItem(workshopStorageKeyForDocumentKey(documentKey));
+            if (!raw) return [];
+            return JSON.parse(raw).map(sanitizeWorkshopCard).filter(Boolean);
+        } catch (error) { return []; }
+    }
+
+    function loadWorkshopForCurrentSubtitles() {
+        workshopCards = [];
+        workshopStorageKey = null;
+        pendingStorageKey = null;
+        if (subs1.length === 0 && subs2.length === 0) return;
+        const documentKey = documentKeyFor(subs1, subs2);
+        workshopStorageKey = workshopStorageKeyForDocumentKey(documentKey);
+        pendingStorageKey = workshopStorageKey.replace('srt_workshop_', 'srt_pending_');
+        workshopCards = readWorkshopCardsForDocumentKey(documentKey);
+    }
+
+    function saveWorkshop() {
+        if (!workshopStorageKey) return;
+        if (workshopCards.length === 0) localStorage.removeItem(workshopStorageKey);
+        else safeStorageSet(workshopStorageKey, JSON.stringify(workshopCards));
+    }
+
+    function resetWorkshopModes() {
+        workshopMode = 'browse';
+        workshopEditKey = null;
+        workshopPicks = new Set();
+    }
+
+    function resetWorkshopState() {
+        stopWorkshopPlayer();
+        resetWorkshopModes();
+        workshopSelectedKey = null;
+    }
+
+    function newWorkshopCardId() {
+        return 'w' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    }
+
+    function cueMilliseconds(item) { return Math.round(item.start * 1000); }
+
+    function cleanEditedText(text) {
+        return String(text).replace(/\s*[\r\n]+\s*/g, ' ').replace(/\t+/g, ' ').trim();
+    }
+
+    // The text of the lines a card was made from, in time order (used by Show original)
+    function originalTextsForSources(sources) {
+        const wanted = new Set(sources);
+        const parts1 = [];
+        const parts2 = [];
+        masterTimeline.forEach(item => {
+            if (!wanted.has(cueMilliseconds(item))) return;
+            if (item.text1) parts1.push(item.text1);
+            if (item.text2) parts2.push(item.text2);
+        });
+        return { text1: parts1.join(' '), text2: parts2.join(' ') };
+    }
+
+    // The separate lines a card was made from, in time order
+    function originalCuesForSources(sources) {
+        const wanted = new Set(sources);
+        return masterTimeline.filter(item => wanted.has(cueMilliseconds(item))).map(item => ({ text1: item.text1, text2: item.text2 }));
+    }
+
+    // Marked lines nobody has touched (green dot) plus the cards that were edited, joined or split (red dot), in time order
+    function buildWorkshopEntries() {
+        const consumed = new Set();
+        workshopCards.forEach(card => card.sources.forEach(milliseconds => consumed.add(milliseconds)));
+        const entries = [];
+        masterTimeline.forEach(item => {
+            const milliseconds = cueMilliseconds(item);
+            if (consumed.has(milliseconds)) return;
+            if (!item.marked && !item.keptUntilExit) return;
+            entries.push({ key: 'cue:' + milliseconds, edited: false, pending: !item.marked, sources: [milliseconds], ranges: [[item.start, item.end]], text1: item.text1, text2: item.text2, sortStart: item.start });
+        });
+        workshopCards.forEach(card => {
+            entries.push({ key: 'w:' + card.id, edited: true, pending: false, card, sources: card.sources, ranges: card.ranges, text1: card.text1, text2: card.text2, sortStart: Math.min(...card.ranges.map(range => range[0])) });
+        });
+        entries.sort((a, b) => a.sortStart - b.sortStart);
+        return entries;
+    }
+
+    function workshopIsDual() { return subs1.length > 0 && subs2.length > 0; }
+    function workshopPrimaryProperty() { return subs1.length > 0 ? 'text1' : 'text2'; }
+
+    function indexOfCueMilliseconds(milliseconds) {
+        return masterTimeline.findIndex(item => cueMilliseconds(item) === milliseconds);
+    }
+
+    // ----- Playing a card: each part in turn, jumping over the gaps; parts that are back to back play straight through -----
+    function mergeConnectedRanges(ranges) {
+        const sorted = ranges.map(range => [range[0], range[1]]).sort((a, b) => a[0] - b[0]);
+        const merged = [];
+        sorted.forEach(range => {
+            const last = merged[merged.length - 1];
+            if (last && range[0] <= last[1] + WORKSHOP_CONNECTED_GAP_SECONDS) last[1] = Math.max(last[1], range[1]);
+            else merged.push(range);
+        });
+        return merged;
+    }
+
+    function mediaPlaybackRate() {
+        return (ytPlayer && typeof ytPlayer.getPlaybackRate === 'function' && ytContainer.style.display !== 'none')
+            ? ytPlayer.getPlaybackRate()
+            : (audioPlayer.playbackRate || 1);
+    }
+
+    function seekMediaExactly(time) {
+        if (ytPlayer && typeof ytPlayer.seekTo === 'function' && ytContainer.style.display !== 'none') ytPlayer.seekTo(time, true);
+        else audioPlayer.currentTime = time;
+    }
+
+    function stopWorkshopPlayer() {
+        if (workshopPlayer) { clearTimeout(workshopPlayer.timer); workshopPlayer = null; }
+    }
+
+    function startWorkshopPlayback(entry) {
+        stopWorkshopPlayer();
+        clearTimeout(markedPauseTimeout);
+        markedPauseTimeout = null;
+        const ranges = mergeConnectedRanges(entry.ranges);
+        if (ranges.length === 0) return;
+        workshopPlayer = { ranges, index: 0, timer: null, graceUntil: performance.now() + 1500 };
+        AudioManager.jumpToTime(ranges[0][0]);
+        scheduleWorkshopRangeEnd(ranges[0][1] - ranges[0][0]);
+    }
+
+    function scheduleWorkshopRangeEnd(secondsLeft) {
+        const player = workshopPlayer;
+        if (!player) return;
+        clearTimeout(player.timer);
+        player.timer = setTimeout(() => finishWorkshopRange(player), Math.max(0, secondsLeft) / (mediaPlaybackRate() || 1) * 1000);
+    }
+
+    function finishWorkshopRange(player) {
+        if (workshopPlayer !== player) return;
+        player.timer = null;
+        const range = player.ranges[player.index];
+        if (player.index < player.ranges.length - 1) {
+            player.index++;
+            player.graceUntil = performance.now() + 1500;
+            const next = player.ranges[player.index];
+            AudioManager.jumpToTime(next[0]);
+            scheduleWorkshopRangeEnd(next[1] - next[0]);
+        } else {
+            AudioManager.pause();
+            seekMediaExactly(range[1]);
+            workshopPlayer = null;
+        }
+    }
+
+    // Called by the playback ticker: notices a pause, a resume, or the person moving somewhere else
+    function workshopTick(currentTime, isPaused) {
+        const player = workshopPlayer;
+        if (!player || performance.now() < player.graceUntil) return;
+        if (isPaused) { clearTimeout(player.timer); player.timer = null; return; }
+        const range = player.ranges[player.index];
+        if (currentTime < range[0] - 0.6 || currentTime > range[1] + 0.6) { stopWorkshopPlayer(); return; }
+        if (!player.timer) scheduleWorkshopRangeEnd(range[1] - currentTime);
+    }
+
+    // ----- Showing the cards -----
+    function selectWorkshopKey(key) {
+        workshopSelectedKey = key;
+        if (workshopOriginalKey && workshopOriginalKey !== key) { workshopOriginalKey = null; renderWorkshop(); return; }
+        updateToolsMenu();
+        Array.from(workshopContainer.querySelectorAll('.ws-row')).forEach(row => row.classList.toggle('ws-selected', row.dataset.key === key));
+    }
+
+    function onWorkshopRowTap(entry) {
+        if (workshopMode === 'join') {
+            if (entry.pending) return;
+            if (workshopPicks.has(entry.key)) workshopPicks.delete(entry.key); else workshopPicks.add(entry.key);
+            renderWorkshop();
+            return;
+        }
+        if (workshopMode !== 'browse') return;
+        selectWorkshopKey(entry.key);
+        startWorkshopPlayback(entry);
+    }
+
+    function autosizeTextarea(textarea) {
+        textarea.style.height = 'auto';
+        textarea.style.height = (textarea.scrollHeight + 2) + 'px';
+    }
+
+    function buildWorkshopEditor(entry) {
+        const dual = workshopIsDual();
+        const property = workshopPrimaryProperty();
+        const editor = document.createElement('div');
+        editor.className = 'sub-content ws-editor';
+        editor.addEventListener('click', event => event.stopPropagation());
+
+        const fieldTop = document.createElement('textarea');
+        fieldTop.className = 'ed-top';
+        fieldTop.rows = 1;
+        fieldTop.value = dual ? entry.text1 : entry[property];
+        editor.appendChild(fieldTop);
+
+        let fieldBottom = null;
+        if (dual) {
+            fieldBottom = document.createElement('textarea');
+            fieldBottom.className = 'ed-bottom';
+            fieldBottom.rows = 1;
+            fieldBottom.value = entry.text2;
+            editor.appendChild(fieldBottom);
+        }
+        [fieldTop, fieldBottom].forEach(field => { if (field) field.addEventListener('input', () => autosizeTextarea(field)); });
+
+        if (workshopMode === 'split') {
+            const hint = document.createElement('div');
+            hint.className = 'ws-meta';
+            hint.textContent = dual ? 'Tap inside each text where the cut goes, then press Split here.' : 'Tap inside the text where the cut goes, then press Split here.';
+            editor.appendChild(hint);
+        }
+
+        const buttons = document.createElement('div');
+        buttons.className = 'ws-editor-buttons';
+        const addButton = (label, className, handler) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'ws-btn' + (className ? ' ' + className : '');
+            button.textContent = label;
+            button.addEventListener('click', event => { event.stopPropagation(); handler(); });
+            buttons.appendChild(button);
+        };
+        if (workshopMode === 'split') addButton('Split here', 'primary', () => splitEntry(entry, fieldTop, fieldBottom));
+        else addButton('Save', 'primary', () => saveEdit(entry, fieldTop.value, fieldBottom ? fieldBottom.value : ''));
+        addButton('Cancel', '', () => { resetWorkshopModes(); renderWorkshop(); });
+        addButton('Replay', '', () => startWorkshopPlayback(entry));
+        editor.appendChild(buttons);
+
+        setTimeout(() => { autosizeTextarea(fieldTop); if (fieldBottom) autosizeTextarea(fieldBottom); }, 0);
+        return editor;
+    }
+
+    function buildWorkshopRow(entry) {
+        const row = document.createElement('div');
+        row.className = 'sub-row ws-row';
+        row.dataset.key = entry.key;
+        if (entry.key === workshopSelectedKey) row.classList.add('ws-selected');
+        if (workshopPicks.has(entry.key)) row.classList.add('ws-picked');
+        if (entry.pending) row.classList.add('unmarked-pending');
+
+        const dot = document.createElement('button');
+        dot.className = 'marker-btn ' + (entry.edited ? 'edited' : (entry.pending ? '' : 'marked'));
+        dot.title = entry.edited ? 'Edited, joined or split card' : (entry.pending ? 'Tap to mark again' : 'Tap to remove from the Workshop and unmark');
+        dot.addEventListener('click', event => {
+            event.stopPropagation();
+            if (entry.edited || workshopMode !== 'browse') { onWorkshopRowTap(entry); return; }
+            const index = indexOfCueMilliseconds(entry.sources[0]);
+            if (index >= 0) setMarkedState(index, entry.pending);
+        });
+        row.appendChild(dot);
+
+        if (workshopEditKey === entry.key && (workshopMode === 'edit' || workshopMode === 'split')) {
+            row.appendChild(buildWorkshopEditor(entry));
+            return row;
+        }
+
+        const content = document.createElement('div');
+        content.className = 'sub-content';
+        const addTextBlock = (parent, text1, text2) => {
+            const top = document.createElement('div');
+            top.className = 'sub-line-top';
+            if (workshopIsDual()) {
+                top.textContent = text1;
+                const bottom = document.createElement('div');
+                bottom.className = 'sub-line-bottom';
+                bottom.textContent = text2;
+                parent.appendChild(top);
+                parent.appendChild(bottom);
+            } else {
+                top.textContent = text1 || text2;
+                parent.appendChild(top);
+            }
+        };
+        const showingOriginal = entry.edited && entry.key === workshopOriginalKey && entry.key === workshopSelectedKey;
+        if (showingOriginal) {
+            // The lines it was made from, one after the other, exactly as they are outside the Workshop
+            originalCuesForSources(entry.sources).forEach(cue => {
+                const block = document.createElement('div');
+                block.className = 'ws-original-block';
+                addTextBlock(block, cue.text1, cue.text2);
+                content.appendChild(block);
+            });
+            const note = document.createElement('div');
+            note.className = 'ws-meta';
+            note.textContent = 'original';
+            content.appendChild(note);
+        } else {
+            addTextBlock(content, entry.text1, entry.text2);
+        }
+        const parts = mergeConnectedRanges(entry.ranges);
+        if (parts.length > 1 && !showingOriginal) {
+            const meta = document.createElement('div');
+            meta.className = 'ws-meta';
+            meta.textContent = parts.map(range => formatTime(range[0]) + '-' + formatTime(range[1])).join('  +  ');
+            content.appendChild(meta);
+        }
+        row.appendChild(content);
+        row.addEventListener('click', () => onWorkshopRowTap(entry));
+        return row;
+    }
+
+    function renderWorkshop() {
+        if (workshopOriginalKey !== workshopSelectedKey) workshopOriginalKey = null;   // choosing another card switches Show original off
+        updateToolsMenu();
+        if (viewMode !== 'workshop') return;
+        const scrollTop = workshopContainer.scrollTop;
+        workshopContainer.innerHTML = '';
+
+        if (workshopMode === 'join') {
+            const banner = document.createElement('div');
+            banner.className = 'ws-banner';
+            const message = document.createElement('span');
+            message.textContent = 'Join: tap the lines to combine (' + workshopPicks.size + ' picked)';
+            banner.appendChild(message);
+            const joinButton = document.createElement('button');
+            joinButton.type = 'button';
+            joinButton.className = 'ws-btn primary';
+            joinButton.textContent = 'Join';
+            joinButton.addEventListener('click', performJoin);
+            const cancelButton = document.createElement('button');
+            cancelButton.type = 'button';
+            cancelButton.className = 'ws-btn';
+            cancelButton.textContent = 'Cancel';
+            cancelButton.addEventListener('click', () => { resetWorkshopModes(); renderWorkshop(); });
+            banner.appendChild(joinButton);
+            banner.appendChild(cancelButton);
+            workshopContainer.appendChild(banner);
+        }
+
+        const entries = buildWorkshopEntries();
+        if (entries.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'ws-empty';
+            empty.textContent = 'Nothing here yet. Lines you mark appear here as cards.';
+            workshopContainer.appendChild(empty);
+        }
+        entries.forEach(entry => workshopContainer.appendChild(buildWorkshopRow(entry)));
+        workshopContainer.scrollTop = scrollTop;
+    }
+
+    // ----- Changing cards -----
+    function findEntryByKey(key) {
+        return buildWorkshopEntries().find(entry => entry.key === key) || null;
+    }
+
+    function saveEdit(entry, valueTop, valueBottom) {
+        const dual = workshopIsDual();
+        const property = workshopPrimaryProperty();
+        const newText1 = dual ? cleanEditedText(valueTop) : (property === 'text1' ? cleanEditedText(valueTop) : entry.text1);
+        const newText2 = dual ? cleanEditedText(valueBottom) : (property === 'text2' ? cleanEditedText(valueTop) : entry.text2);
+        if (newText1 === entry.text1 && newText2 === entry.text2) { resetWorkshopModes(); renderWorkshop(); return; }
+        if (entry.edited) {
+            entry.card.text1 = newText1;
+            entry.card.text2 = newText2;
+        } else {
+            const card = { id: newWorkshopCardId(), sources: entry.sources.slice(), ranges: entry.ranges.map(range => range.slice()), text1: newText1, text2: newText2 };
+            workshopCards.push(card);
+            workshopSelectedKey = 'w:' + card.id;
+        }
+        saveWorkshop();
+        resetWorkshopModes();
+        renderWorkshop();
+    }
+
+    function splitEntry(entry, fieldTop, fieldBottom) {
+        const dual = workshopIsDual();
+        const property = workshopPrimaryProperty();
+        const cut = field => {
+            const position = field.selectionStart == null ? field.value.length : field.selectionStart;
+            return [cleanEditedText(field.value.slice(0, position)), cleanEditedText(field.value.slice(position))];
+        };
+        const [firstTop, secondTop] = cut(fieldTop);
+        const [firstBottom, secondBottom] = fieldBottom ? cut(fieldBottom) : ['', ''];
+        const firstEmpty = !firstTop && !firstBottom;
+        const secondEmpty = !secondTop && !secondBottom;
+        if (firstEmpty || secondEmpty) { alert('Tap inside the text where you want the cut, then press Split here.'); return; }
+
+        const makeCard = (top, bottom) => {
+            const card = { id: newWorkshopCardId(), sources: entry.sources.slice(), ranges: entry.ranges.map(range => range.slice()), text1: entry.text1, text2: entry.text2 };
+            if (dual) { card.text1 = top; card.text2 = bottom; }
+            else { card[property] = top; }
+            return card;
+        };
+        const cardA = makeCard(firstTop, firstBottom);
+        const cardB = makeCard(secondTop, secondBottom);
+        if (entry.edited) {
+            const position = workshopCards.indexOf(entry.card);
+            workshopCards.splice(position, 1, cardA, cardB);
+        } else {
+            workshopCards.push(cardA, cardB);
+        }
+        workshopSelectedKey = 'w:' + cardA.id;
+        saveWorkshop();
+        resetWorkshopModes();
+        renderWorkshop();
+    }
+
+    function performJoin() {
+        const picked = buildWorkshopEntries().filter(entry => workshopPicks.has(entry.key));
+        if (picked.length < 2) { alert('Pick at least two lines to join.'); return; }
+        const sources = [];
+        const ranges = [];
+        picked.forEach(entry => {
+            entry.sources.forEach(milliseconds => { if (!sources.includes(milliseconds)) sources.push(milliseconds); });
+            entry.ranges.forEach(range => ranges.push([range[0], range[1]]));
+        });
+        ranges.sort((a, b) => a[0] - b[0]);
+        const joinText = property => picked.map(entry => entry[property]).filter(Boolean).join(' ');
+        const card = { id: newWorkshopCardId(), sources, ranges, text1: joinText('text1'), text2: joinText('text2') };
+        const replacedIds = new Set(picked.filter(entry => entry.edited).map(entry => entry.card.id));
+        workshopCards = workshopCards.filter(existing => !replacedIds.has(existing.id));
+        workshopCards.push(card);
+        workshopSelectedKey = 'w:' + card.id;
+        saveWorkshop();
+        resetWorkshopModes();
+        renderWorkshop();
+    }
+
+    function restoreSelectedCard() {
+        const entry = workshopSelectedKey ? findEntryByKey(workshopSelectedKey) : null;
+        if (!entry || !entry.edited) { alert('Select an edited card (red dot) first.'); return; }
+        const related = workshopCards.filter(card => card.sources.some(milliseconds => entry.sources.includes(milliseconds)));
+        const extra = related.length - 1;
+        if (!confirm('Restore the original line' + (entry.sources.length > 1 ? 's' : '') + '?\n\nThis removes your changes' + (extra > 0 ? ' and ' + extra + ' other card' + (extra > 1 ? 's' : '') + ' made from the same lines' : '') + '. The original text is not touched.')) return;
+        const removedIds = new Set(related.map(card => card.id));
+        workshopCards = workshopCards.filter(card => !removedIds.has(card.id));
+        workshopSelectedKey = null;
+        saveWorkshop();
+        resetWorkshopModes();
+        renderWorkshop();
+    }
+
+    // ----- The Tools menu -----
+    const toolsButton = document.getElementById('tools-btn');
+    const toolsMenu = document.getElementById('tools-menu');
+
+    // Which card or line the tools act on: in the Workshop the selected card, in Filter Marked the highlighted line
+    function currentToolTarget() {
+        if (viewMode === 'workshop') {
+            const entry = workshopSelectedKey ? findEntryByKey(workshopSelectedKey) : null;
+            return entry && !entry.pending ? entry : null;
+        }
+        if (viewMode === 'marked') {
+            const row = subContainer.querySelector('.sub-row.active');
+            if (!row || row.classList.contains('hidden-by-filter')) return null;
+            const item = masterTimeline[parseInt(row.dataset.index, 10)];
+            if (!item || !item.marked) return null;
+            const milliseconds = cueMilliseconds(item);
+            const card = workshopCards.find(existing => existing.sources.includes(milliseconds));
+            return findEntryByKey(card ? 'w:' + card.id : 'cue:' + milliseconds);
+        }
+        return null;
+    }
+
+    // Refreshes which tools can be used right now and which are switched on. Runs whenever the selection, the view or a mode changes (and every few ticks of playback).
+    function updateToolsMenu() {
+        if (!toolsMenu.classList.contains('open')) return;
+        const hint = document.getElementById('tools-hint');
+        const target = currentToolTarget();
+        const inView = viewMode !== 'main';
+        const setTool = (id, disabled, on) => {
+            const button = document.getElementById(id);
+            button.disabled = disabled;
+            button.classList.toggle('on', on);
+        };
+        setTool('tool-edit', !target && workshopMode !== 'edit', workshopMode === 'edit');
+        setTool('tool-split', !target && workshopMode !== 'split', workshopMode === 'split');
+        setTool('tool-join', !inView, workshopMode === 'join');
+        setTool('tool-original', !(viewMode === 'workshop' && target && target.edited) && !workshopOriginalKey, !!workshopOriginalKey && workshopOriginalKey === workshopSelectedKey);
+        setTool('tool-restore', !(viewMode === 'workshop' && target && target.edited), false);
+        let hintText;
+        if (viewMode === 'main') hintText = 'Open Filter Marked or Workshop to use these tools.';
+        else if (workshopMode === 'join') hintText = 'Tap the lines to combine, then press Join in the list.';
+        else if (!target) hintText = viewMode === 'marked' ? 'Tap a marked line first to edit or split it.' : 'Tap a card first to edit or split it.';
+        else hintText = viewMode === 'marked' ? 'Edit and Split open the Workshop.' : '';
+        hint.textContent = hintText;
+        syncToolsPanelSpace();
+    }
+
+    // The lists start below the panel, so no line is hidden behind it
+    function syncToolsPanelSpace() {
+        const open = toolsMenu.classList.contains('open');
+        document.documentElement.style.setProperty('--tools-extra', open ? (toolsMenu.offsetHeight + 8) + 'px' : '0px');
+    }
+
+    function setToolsOpen(open) {
+        toolsMenu.classList.toggle('open', open);
+        toolsButton.classList.toggle('open', open);
+        try { localStorage.setItem('tools_open', open ? '1' : '0'); } catch (error) {}
+        if (open) updateToolsMenu(); else syncToolsPanelSpace();
+    }
+
+    // Only the Tools button opens and closes the panel; using a tool leaves it open
+    toolsButton.addEventListener('click', () => setToolsOpen(!toolsMenu.classList.contains('open')));
+    try { if (localStorage.getItem('tools_open') === '1') setToolsOpen(true); } catch (error) {}
+
+    function beginEditOrSplit(mode) {
+        // Pressing the same tool again while it is on switches it off
+        if (workshopMode === mode) { resetWorkshopModes(); renderWorkshop(); return; }
+        const target = currentToolTarget();
+        if (!target) return;
+        const key = target.key;
+        if (viewMode !== 'workshop') setViewMode('workshop');
+        workshopSelectedKey = key;
+        workshopMode = mode;
+        workshopEditKey = key;
+        renderWorkshop();
+        const row = workshopContainer.querySelector('.ws-row[data-key="' + key + '"]');
+        if (row) row.scrollIntoView({ block: 'center' });
+    }
+
+    document.getElementById('tool-edit').addEventListener('click', () => beginEditOrSplit('edit'));
+    document.getElementById('tool-split').addEventListener('click', () => beginEditOrSplit('split'));
+    document.getElementById('tool-join').addEventListener('click', () => {
+        if (workshopMode === 'join') { resetWorkshopModes(); renderWorkshop(); return; }
+        const target = currentToolTarget();
+        if (viewMode !== 'workshop') setViewMode('workshop');
+        workshopMode = 'join';
+        workshopEditKey = null;
+        workshopPicks = new Set(target ? [target.key] : []);
+        renderWorkshop();
+    });
+    document.getElementById('tool-original').addEventListener('click', () => {
+        workshopOriginalKey = workshopOriginalKey ? null : workshopSelectedKey;
+        renderWorkshop();
+    });
+    document.getElementById('tool-restore').addEventListener('click', () => restoreSelectedCard());
 
     const copyAllBtn = document.getElementById('copy-all-btn');
     const followPlaybackBtn = document.getElementById('follow-playback-btn');
@@ -1832,7 +2660,31 @@
         return rowOffsetTop - (subContainer.clientHeight / 2) + (row.clientHeight / 2);
     }
 
+    // The line that gets the highlight: the line the person picked while it still applies, otherwise the line playing now (a line ends where the next may begin, so only one qualifies)
+    function computeActiveIndex(currentTime, isPaused) {
+        if (pinnedIndex !== null) {
+            const pinned = masterTimeline[pinnedIndex];
+            if (pinned) {
+                const upper = isPaused ? pinned.end + PIN_TOLERANCE_SECONDS : pinned.end;
+                if (performance.now() - pinSetAt < PIN_GRACE_MS || (currentTime >= pinned.start - PIN_TOLERANCE_SECONDS && currentTime <= upper)) return pinnedIndex;
+            }
+            pinnedIndex = null;
+        }
+        let found = -1;
+        for (let i = 0; i < masterTimeline.length; i++) {
+            const item = masterTimeline[i];
+            if (currentTime >= item.start && currentTime < item.end) found = i;
+        }
+        if (found >= 0) return found;
+        for (let i = 0; i < masterTimeline.length; i++) {
+            if (currentTime < masterTimeline[i].start) return Math.max(0, i - 1);
+        }
+        return -1;
+    }
+
     function forceActiveRow(targetIndex) {
+        pinnedIndex = targetIndex;
+        pinSetAt = performance.now();
         const rows = subContainer.children;
         for (let i = 0; i < rows.length; i++) {
             if (i === targetIndex) {
@@ -1873,7 +2725,7 @@
     }
 
     function updateFollowButtonVisibility() {
-        if (typeof filterActive !== 'undefined' && filterActive) {
+        if (viewMode !== 'main') {
             followPlaybackBtn.style.setProperty('display', 'none', 'important');
         } else if (!followPlayback) {
             followPlaybackBtn.style.setProperty('display', 'block', 'important');
@@ -1883,7 +2735,7 @@
     }
 
     subContainer.addEventListener('scroll', () => {
-        if (isProgrammaticScrolling || (typeof filterActive !== 'undefined' && filterActive)) return;
+        if (isProgrammaticScrolling || viewMode !== 'main') return;
         
         const activeRow = subContainer.querySelector('.sub-row.active');
         if (activeRow && followPlayback) {
@@ -1928,65 +2780,50 @@
         const rows = subContainer.children;
         const playPolygon = document.getElementById('playPolygon');
         const pauseGroup = document.getElementById('pauseGroup');
-        
-        let foundActive = false;
 
+        workshopTick(currentTime, isPaused);
+        updateToolsMenu();
+
+        const activeIndex = computeActiveIndex(currentTime, isPaused);
         for (let i = 0; i < masterTimeline.length; i++) {
-            const item = masterTimeline[i];
             const row = rows[i];
-            if (row) {
-                if (currentTime >= item.start && currentTime <= item.end) {
-                    foundActive = true;
-                    if (!row.classList.contains('active')) {
-                        row.classList.add('active');
-                        
-                        const targetScrollTop = getTargetScrollTop(row);
+            if (!row) continue;
+            if (i === activeIndex) {
+                if (!row.classList.contains('active')) {
+                    row.classList.add('active');
 
-                        if (!(typeof filterActive !== 'undefined' && filterActive)) {
-                            if (followPlayback) {
-                                animatedScrollTo(subContainer, targetScrollTop, 300);
-                            } else {
-                                const distance = Math.abs(subContainer.scrollTop - targetScrollTop);
-                                if (distance <= 50) {
-                                    followPlayback = true;
-                                    updateFollowButtonVisibility();
-                                }
+                    const targetScrollTop = getTargetScrollTop(row);
+
+                    if (viewMode === 'main') {
+                        if (followPlayback) {
+                            animatedScrollTo(subContainer, targetScrollTop, 300);
+                        } else {
+                            const distance = Math.abs(subContainer.scrollTop - targetScrollTop);
+                            if (distance <= 50) {
+                                followPlayback = true;
+                                updateFollowButtonVisibility();
                             }
                         }
                     }
-
-                    if (typeof filterActive !== 'undefined' && filterActive && item.marked && !isPaused) {
-                        if (!markedPauseTimeout) {
-                            const playbackRate = (ytPlayer && typeof ytPlayer.getPlaybackRate === 'function' && ytContainer.style.display !== 'none') 
-                                ? ytPlayer.getPlaybackRate() 
-                                : (audioPlayer.playbackRate || 1);
-                            const remainingTime = (item.end - currentTime) / playbackRate;
-                            if (remainingTime > 0) {
-                                markedPauseTimeout = setTimeout(() => {
-                                    markedPauseTimeout = null;
-                                    AudioManager.pause();
-                                    if (ytPlayer && typeof ytPlayer.seekTo === 'function' && ytContainer.style.display !== 'none') {
-                                        ytPlayer.seekTo(item.end, true);
-                                    } else {
-                                        audioPlayer.currentTime = item.end;
-                                    }
-                                }, remainingTime * 1000);
-                            }
-                        }
-                    }
-
-                } else {
-                    row.classList.remove('active');
                 }
+            } else {
+                row.classList.remove('active');
             }
         }
 
-        if (!foundActive && masterTimeline.length > 0) {
-            for (let i = 0; i < masterTimeline.length; i++) {
-                if (currentTime < masterTimeline[i].start) {
-                    const prevIndex = Math.max(0, i - 1);
-                    forceActiveRow(prevIndex);
-                    break;
+        // Pause at the end of the line: marked lines in Filter Marked, every line in the main view when the pause-per-line button is on
+        if (activeIndex >= 0 && !isPaused && !markedPauseTimeout) {
+            const item = masterTimeline[activeIndex];
+            if (shouldPauseAtEndOfLine(item)) {
+                const remainingTime = (item.end - currentTime) / mediaPlaybackRate();
+                if (remainingTime > 0) {
+                    markedPauseTimeout = setTimeout(() => {
+                        markedPauseTimeout = null;
+                        AudioManager.pause();
+                        seekMediaExactly(item.end);
+                        pinnedIndex = activeIndex;     // stay on this line, not the one that starts where it ends
+                        pinSetAt = performance.now();
+                    }, remainingTime * 1000);
                 }
             }
         }
@@ -2003,6 +2840,7 @@
     audioPlayer.addEventListener('pause', () => {
         clearTimeout(markedPauseTimeout);
         markedPauseTimeout = null;
+        if (workshopPlayer && workshopPlayer.timer) { clearTimeout(workshopPlayer.timer); workshopPlayer.timer = null; }
     });
     audioPlayer.addEventListener('seeking', () => {
         clearTimeout(markedPauseTimeout);
@@ -2010,10 +2848,14 @@
     });
 
     copyCcBtn.addEventListener('click', () => {
-        const activeRow = subContainer.querySelector('.sub-row.active');
-        if (!activeRow) return;
-        const index = activeRow.dataset.index;
-        const item = masterTimeline[index];
+        let item = null;
+        if (viewMode === 'workshop') {
+            item = workshopSelectedKey ? findEntryByKey(workshopSelectedKey) : null;     // the selected card, edited or not
+        } else {
+            const activeRow = subContainer.querySelector('.sub-row.active');
+            if (!activeRow) return;
+            item = masterTimeline[activeRow.dataset.index];
+        }
         if (!item) return;
 
         let leftText = item.text2 || item.text1;
@@ -2032,11 +2874,14 @@
     });
 
     copyAllBtn.addEventListener('click', () => {
-        const markedItems = masterTimeline.filter(item => item.marked);
-        if (markedItems.length === 0) return;
+        // Filter Marked copies the marked lines as they are; the Workshop copies its cards (edited ones included)
+        const entries = viewMode === 'workshop'
+            ? buildWorkshopEntries().filter(entry => !entry.pending)
+            : masterTimeline.filter(item => item.marked);
+        if (entries.length === 0) return;
 
         let textParts = [];
-        markedItems.forEach(item => {
+        entries.forEach(item => {
             if (item.text2) {
                 textParts.push(item.text2);
                 if (item.text1) textParts.push(item.text1);
@@ -2152,17 +2997,11 @@
                         } else if (cleanCommand === "stop" || cleanCommand === "pause") {
                             AudioManager.pause();
                         } else if (cleanCommand === "mark") {
-                            const activeRow = subContainer.querySelector('.sub-row.active');
+                            const activeRow = viewMode === 'workshop' ? null : subContainer.querySelector('.sub-row.active');
                             if (activeRow) {
-                                const index = activeRow.dataset.index;
+                                const index = parseInt(activeRow.dataset.index, 10);
                                 const item = masterTimeline[index];
-                                if (item) {
-                                    item.marked = !item.marked;
-                                    const markerBtn = activeRow.querySelector('.marker-btn');
-                                    if (markerBtn) markerBtn.classList.toggle('marked', item.marked);
-                                    if (filterActive) activeRow.classList.toggle('hidden-by-filter', !item.marked);
-                                    saveMarks();
-                                }
+                                if (item) setMarkedState(index, !item.marked);
                             }
                         } else if (cleanCommand === "go back" || cleanCommand === "next") {
                             if (masterTimeline.length > 0) {
@@ -2254,6 +3093,7 @@
         }
     } else {
         document.getElementById('voice-status').style.display = 'none';
+        pauseLineBtn.style.right = '20px';
     }
 </script>
 
@@ -2673,6 +3513,8 @@ function pcApplyEpisode(ep, srtText, cues) {
         ['srt2_name', 'srt2_text', 'dual_srt_name', 'dual_srt_text'].forEach(k => localStorage.removeItem(k));
     } catch (e) { /* storage full: still plays this session */ }
 
+    currentAudioKey = null;   // a podcast episode is not paired by this feature
+    currentVideoKey = null;
     subs1 = cues;
     subs2 = [];
     buildTimeline();
