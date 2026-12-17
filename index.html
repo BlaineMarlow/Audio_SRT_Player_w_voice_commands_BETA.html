@@ -350,6 +350,21 @@
         #pause-line-btn { position: absolute; right: 46px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: transparent; border: none; padding: 0; cursor: pointer; pointer-events: auto; }
         #pause-line-btn svg { width: 20px; height: 20px; fill: none; stroke: #71717a; stroke-width: var(--icon-stroke); stroke-linejoin: round; stroke-linecap: round; transition: stroke 0.15s, filter 0.15s; }
         /* ADJUSTABLE: the lighter azure and the tight glow of the pause-per-line button when it is on */
+        /* ===== Playback speed: icon (20 by 20, left of the pause-per-line button) and the pull-up menu above it ===== */
+        #speed-btn { position: absolute; right: 78px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: transparent; border: none; padding: 0; cursor: pointer; pointer-events: auto; }
+        #speed-btn svg { width: 20px; height: 20px; transition: filter 0.15s; }
+        #speed-btn text { fill: #71717a; font-family: monospace; font-weight: bold; font-size: 12px; transition: fill 0.15s; }
+        #speed-btn.open text { fill: #93c5fd; }
+        #speed-btn.open svg { filter: drop-shadow(0 0 2px #93c5fd) drop-shadow(0 0 5px rgba(147, 197, 253, 0.55)); }
+        /* ADJUSTABLE: menu width, colors; the triangles are 75% of the menu width */
+        #speed-menu { display: none; position: absolute; right: 68px; bottom: 52px; width: 52px; flex-direction: column; align-items: center; background: #18181b; border: 1px solid #2a2a2a; border-radius: 12px; padding: 4px 0; z-index: 120; cursor: default; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); }
+        #speed-menu.open { display: flex; }
+        .speed-step { width: 100%; display: flex; justify-content: center; background: transparent; border: none; padding: 6px 0; cursor: pointer; }
+        .speed-step svg { width: 75%; height: auto; }
+        .speed-step polygon { fill: #3f3f46; transition: fill 0.1s; }
+        .speed-step:active polygon { fill: #71717a; }
+        #speed-value { width: 100%; box-sizing: border-box; text-align: center; background: transparent; color: #e4e4e7; border: none; font-family: monospace; font-size: 20px; font-weight: bold; padding: 6px 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ns-resize; }
+        #speed-value:not([readonly]) { background: #0b0b0c; border-radius: 6px; outline: 1px solid #93c5fd; user-select: text; -webkit-user-select: text; cursor: text; }
         #pause-line-btn.on svg { stroke: #93c5fd; filter: drop-shadow(0 0 2px #93c5fd) drop-shadow(0 0 5px rgba(147, 197, 253, 0.55)); }
     </style>
 </head>
@@ -555,6 +570,14 @@
     </div>
     <div class="play-bar" id="playBar">
         <div id="timeDisplay">0:00 / 0:00</div>
+        <div id="speed-menu">
+            <button class="speed-step" id="speed-up" type="button" title="Faster"><svg viewBox="0 0 40 24"><polygon points="20,2 38,22 2,22"></polygon></svg></button>
+            <input id="speed-value" type="text" inputmode="decimal" readonly value="1.0" aria-label="Playback speed">
+            <button class="speed-step" id="speed-down" type="button" title="Slower"><svg viewBox="0 0 40 24"><polygon points="2,2 38,2 20,22"></polygon></svg></button>
+        </div>
+        <button id="speed-btn" type="button" title="Playback speed">
+            <svg viewBox="0 0 20 20"><text id="speed-icon-text" x="0" y="15" textLength="20" lengthAdjust="spacingAndGlyphs">1.0x</text></svg>
+        </button>
         <button id="pause-line-btn" type="button" title="Pause at the end of every line (main view)">
             <svg viewBox="0 0 24 24"><polygon points="3,5 12,12 3,19"></polygon><rect x="14.5" y="5" width="3" height="14" rx="1"></rect><rect x="19.5" y="5" width="3" height="14" rx="1"></rect></svg>
         </button>
@@ -686,7 +709,9 @@
                     'widget_referrer': originVal
                 },
                 events: {
+                    'onReady': () => { applyYouTubeSpeed(); },
                     'onStateChange': (event) => {
+                        if (event.data === 1) applyYouTubeSpeed();
                         updatePlaybackProgress();
                     }
                 }
@@ -2655,6 +2680,118 @@
     let markedPauseTimeout = null;
     let isNavigatingByVoice = false;
 
+    // ===== PLAYBACK SPEED =====
+    const PLAYBACK_SPEED_MIN = 0.1;                 // ADJUSTABLE: slowest speed
+    const PLAYBACK_SPEED_MAX = 2.0;                 // ADJUSTABLE: fastest speed
+    const PLAYBACK_SPEED_STEP = 0.1;                // each tap on a triangle
+    const SPEED_DRAG_PIXELS_PER_STEP = 16;          // ADJUSTABLE: how far to drag the number for one step
+    const SPEED_DRAG_TAP_TOLERANCE_PIXELS = 6;      // moving less than this counts as a tap
+    const speedBtn = document.getElementById('speed-btn');
+    const speedMenu = document.getElementById('speed-menu');
+    const speedValueInput = document.getElementById('speed-value');
+    const speedIconText = document.getElementById('speed-icon-text');
+    let playbackSpeed = 1.0;
+    try {
+        const storedSpeed = parseFloat(localStorage.getItem('playback_speed'));
+        if (isFinite(storedSpeed)) playbackSpeed = storedSpeed;
+    } catch (error) {}
+
+    function clampSpeed(value) {
+        return Math.min(PLAYBACK_SPEED_MAX, Math.max(PLAYBACK_SPEED_MIN, Math.round(value * 10) / 10));
+    }
+    playbackSpeed = clampSpeed(playbackSpeed);
+
+    function currentMediaTime() {
+        return (ytPlayer && typeof ytPlayer.getCurrentTime === 'function' && ytContainer.style.display !== 'none')
+            ? (ytPlayer.getCurrentTime() || 0)
+            : (audioPlayer.currentTime || 0);
+    }
+
+    function applyYouTubeSpeed() {
+        // YouTube only offers fixed speeds (0.25, 0.5, 0.75, 1, 1.25 ... 2), so it uses the closest one
+        try { if (ytPlayer && typeof ytPlayer.setPlaybackRate === 'function') ytPlayer.setPlaybackRate(playbackSpeed); } catch (error) {}
+    }
+
+    // Pause timers were worked out at the old speed; work them out again at the new one
+    function rearmPlaybackTimers() {
+        clearTimeout(markedPauseTimeout);
+        markedPauseTimeout = null;     // the playback ticker sets it again right away
+        if (workshopPlayer && workshopPlayer.timer) {
+            const range = workshopPlayer.ranges[workshopPlayer.index];
+            scheduleWorkshopRangeEnd(range[1] - currentMediaTime());
+        }
+    }
+
+    function applyPlaybackSpeed(newSpeed) {
+        playbackSpeed = clampSpeed(newSpeed);
+        try { localStorage.setItem('playback_speed', String(playbackSpeed)); } catch (error) {}
+        audioPlayer.defaultPlaybackRate = playbackSpeed;   // a newly loaded audio file keeps the speed too
+        audioPlayer.playbackRate = playbackSpeed;
+        applyYouTubeSpeed();
+        speedIconText.textContent = playbackSpeed.toFixed(1) + 'x';
+        if (document.activeElement !== speedValueInput) speedValueInput.value = playbackSpeed.toFixed(1);
+        rearmPlaybackTimers();
+        setTimeout(rearmPlaybackTimers, 350);              // YouTube takes a moment to report its new speed
+    }
+
+    // Opening and closing is manual: only the speed button does it
+    speedBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const willOpen = !speedMenu.classList.contains('open');
+        speedMenu.classList.toggle('open', willOpen);
+        speedBtn.classList.toggle('open', willOpen);
+        if (!willOpen) commitSpeedTyping();
+    });
+    speedMenu.addEventListener('click', event => event.stopPropagation());
+    document.getElementById('speed-up').addEventListener('click', () => { commitSpeedTyping(); applyPlaybackSpeed(playbackSpeed + PLAYBACK_SPEED_STEP); });
+    document.getElementById('speed-down').addEventListener('click', () => { commitSpeedTyping(); applyPlaybackSpeed(playbackSpeed - PLAYBACK_SPEED_STEP); });
+
+    // Hold the number and drag up or down to change it; a tap selects the whole number so a new one can be typed
+    let speedDrag = null;
+    let speedDragMoved = false;
+    speedValueInput.addEventListener('pointerdown', (event) => {
+        if (!speedValueInput.readOnly) return;
+        speedDrag = { startY: event.clientY, startSpeed: playbackSpeed, moved: false };
+        speedDragMoved = false;
+        try { speedValueInput.setPointerCapture(event.pointerId); } catch (error) {}
+    });
+    speedValueInput.addEventListener('pointermove', (event) => {
+        if (!speedDrag) return;
+        const distance = speedDrag.startY - event.clientY;       // dragging up raises the speed
+        if (!speedDrag.moved && Math.abs(distance) > SPEED_DRAG_TAP_TOLERANCE_PIXELS) speedDrag.moved = true;
+        if (speedDrag.moved) {
+            speedDragMoved = true;
+            applyPlaybackSpeed(speedDrag.startSpeed + Math.round(distance / SPEED_DRAG_PIXELS_PER_STEP) * PLAYBACK_SPEED_STEP);
+        }
+    });
+    const endSpeedDrag = () => { speedDrag = null; };
+    speedValueInput.addEventListener('pointerup', endSpeedDrag);
+    speedValueInput.addEventListener('pointercancel', endSpeedDrag);
+
+    function beginSpeedTyping() {
+        speedValueInput.readOnly = false;
+        speedValueInput.focus();
+        speedValueInput.select();
+        setTimeout(() => { speedValueInput.select(); speedValueInput.setSelectionRange(0, speedValueInput.value.length); }, 0);
+    }
+
+    function commitSpeedTyping() {
+        if (speedValueInput.readOnly) return;
+        const typed = parseFloat(speedValueInput.value.replace(',', '.').trim());
+        speedValueInput.readOnly = true;
+        speedValueInput.blur();
+        applyPlaybackSpeed(isFinite(typed) ? typed : playbackSpeed);
+    }
+
+    speedValueInput.addEventListener('click', () => {
+        if (speedValueInput.readOnly && !speedDragMoved) beginSpeedTyping();
+    });
+    speedValueInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') { event.preventDefault(); commitSpeedTyping(); }
+    });
+    speedValueInput.addEventListener('blur', commitSpeedTyping);
+    applyPlaybackSpeed(playbackSpeed);
+
     function getTargetScrollTop(row) {
         const rowOffsetTop = row.offsetTop - subContainer.offsetTop;
         return rowOffsetTop - (subContainer.clientHeight / 2) + (row.clientHeight / 2);
@@ -3094,6 +3231,8 @@
     } else {
         document.getElementById('voice-status').style.display = 'none';
         pauseLineBtn.style.right = '20px';
+        document.getElementById('speed-btn').style.right = '52px';
+        document.getElementById('speed-menu').style.right = '42px';
     }
 </script>
 
