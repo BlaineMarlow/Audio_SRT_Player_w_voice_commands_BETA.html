@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
+    <meta name="app-version" content="1563e43c">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Audio & Dual SRT Player</title>
     <style>
@@ -365,11 +366,15 @@
         .speed-step:active polygon { fill: #71717a; }
         #speed-value { width: 100%; box-sizing: border-box; text-align: center; background: transparent; color: #e4e4e7; border: none; font-family: monospace; font-size: 20px; font-weight: bold; padding: 6px 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ns-resize; }
         #speed-value:not([readonly]) { background: #0b0b0c; border-radius: 6px; outline: 1px solid #93c5fd; user-select: text; -webkit-user-select: text; cursor: text; }
+        #update-bar { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 400; display: none; align-items: center; gap: 10px; background: #0f1b2d; border: 1px solid #93c5fd; color: #bfdbfe; border-radius: 22px; padding: 8px 8px 8px 16px; font-size: 13px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); white-space: nowrap; }
+        #update-bar.shown { display: flex; }
+        #update-bar button { background: #1e3a5f; color: #bfdbfe; border: 1px solid #93c5fd; border-radius: 16px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
         #pause-line-btn.on svg { stroke: #93c5fd; filter: drop-shadow(0 0 2px #93c5fd) drop-shadow(0 0 5px rgba(147, 197, 253, 0.55)); }
     </style>
 </head>
 <body>
 
+<div id="update-bar"><span>New version available</span><button id="update-now-btn" type="button">Update</button></div>
 <div class="file-tray" id="controlsBar">
     <div class="tray-top-row">
         <button id="toggle-file-tray">minimize</button>
@@ -383,6 +388,7 @@
         <button class="tools-item" id="tool-original" type="button">Show original</button>
         <button class="tools-item" id="tool-restore" type="button">Restore original</button>
         <div class="tools-hint" id="tools-hint"></div>
+        <div class="tools-hint" id="app-version-label"></div>
     </div>
     
     <div class="file-row">
@@ -2791,6 +2797,46 @@
     });
     speedValueInput.addEventListener('blur', commitSpeedTyping);
     applyPlaybackSpeed(playbackSpeed);
+
+    // ===== UPDATE CHECK =====
+    // The app fetches a fresh copy of itself from the network (skipping any saved copy) and compares its version stamp with the one it is running.
+    // If they differ, a bar offers a one-tap reload, so the cache never has to be cleared by hand.
+    const UPDATE_CHECK_MIN_SECONDS = 60;        // ADJUSTABLE: how often the check may run at most
+    const UPDATE_FIRST_CHECK_DELAY_MS = 3000;   // ADJUSTABLE: wait after opening before the first check
+    const runningAppVersion = (document.querySelector('meta[name="app-version"]') || {}).content || '';
+    let lastUpdateCheckTime = 0;
+    document.getElementById('app-version-label').textContent = runningAppVersion ? 'Version ' + runningAppVersion : '';
+
+    function ownAddress() {
+        return location.href.split('#')[0];
+    }
+
+    async function checkForUpdate() {
+        if (!runningAppVersion || !/^https?:$/.test(location.protocol)) return;
+        const now = Date.now();
+        if (now - lastUpdateCheckTime < UPDATE_CHECK_MIN_SECONDS * 1000) return;
+        lastUpdateCheckTime = now;
+        try {
+            const response = await fetch(ownAddress(), { cache: 'no-store' });
+            if (!response.ok) return;
+            const text = await response.text();
+            const match = text.match(/<meta name="app-version" content="([^"]*)"/);
+            if (match && match[1] && match[1] !== runningAppVersion) {
+                document.getElementById('update-bar').classList.add('shown');
+            }
+        } catch (error) { /* offline or blocked: try again next time */ }
+    }
+
+    document.getElementById('update-now-btn').addEventListener('click', async () => {
+        const button = document.getElementById('update-now-btn');
+        button.textContent = 'Updating...';
+        try { await fetch(ownAddress(), { cache: 'reload' }); } catch (error) {}   // refreshes the saved copy with the new one
+        location.reload();
+    });
+
+    setTimeout(checkForUpdate, UPDATE_FIRST_CHECK_DELAY_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+    window.addEventListener('online', checkForUpdate);
 
     function getTargetScrollTop(row) {
         const rowOffsetTop = row.offsetTop - subContainer.offsetTop;
