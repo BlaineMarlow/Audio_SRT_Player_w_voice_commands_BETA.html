@@ -345,6 +345,11 @@
     </div>
     
     <div class="file-row">
+        <button id="copyProgressBtn" type="button" style="width: 49%;">Copy progress</button>
+        <button id="pasteProgressBtn" type="button" style="width: 49%;">Paste progress</button>
+    </div>
+
+    <div class="file-row">
         <button id="exportProgressBtn" type="button" style="width: 49%;">Export progress</button>
         <button id="importProgressBtn" type="button" style="width: 49%;">Import progress</button>
         <input type="file" id="importProgressFile" accept=".tsv,.txt,text/tab-separated-values,text/plain" style="display: none;">
@@ -439,6 +444,18 @@
 
         <div id="podcastStatus"></div>
         <div class="srt-track-list" id="podcastList" style="max-height: none; flex: 1; min-height: 0;"></div>
+    </div>
+</div>
+
+<!-- Paste progress fallback (used when the browser will not hand over the clipboard) -->
+<div id="paste-progress-modal" class="modal-overlay">
+    <div class="modal-card">
+        <div class="modal-header">
+            <span class="modal-title">Paste progress</span>
+            <button class="modal-close" id="closePasteProgressBtn">&#x2715;</button>
+        </div>
+        <textarea id="pasteProgressText" class="srt-search-input" style="height: 40vh; resize: none;" placeholder="Paste the copied progress text here..."></textarea>
+        <button class="srt-target-btn" id="importPastedProgressBtn" type="button">Import</button>
     </div>
 </div>
 
@@ -1221,6 +1238,16 @@
     }
 
     // ===== EXPORT / IMPORT (one plain text file, tab separated, readable in any text editor or spreadsheet) =====
+    // Spreadsheets quote any cell that contains a double quote ("" inside) when you copy it. Writing those cells the same way makes the text survive a trip through Sheets.
+    function encodeField(text) {
+        return text.includes('"') ? '"' + text.replace(/"/g, '""') + '"' : text;
+    }
+    function decodeField(text) {
+        const trimmed = String(text == null ? '' : text);
+        if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) return trimmed.slice(1, -1).replace(/""/g, '"');
+        return trimmed;
+    }
+
     function oneLineOfText(text) { return String(text == null ? '' : text).replace(/[\t\r\n]+/g, ' ').trim(); }
 
     function marksForTracks(topCues, bottomCues) {
@@ -1251,10 +1278,10 @@
         ];
         documents.slice().sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0)).forEach(record => {
             const sortedRows = buildRowsForDocument(record).rows;
-            lines.push(['FILE', oneLineOfText(record.name) || 'Untitled', sortedRows.length + ' cues', new Date(record.lastOpened || 0).toISOString()].join('\t'));
+            lines.push(['FILE', encodeField(oneLineOfText(record.name) || 'Untitled'), sortedRows.length + ' cues', new Date(record.lastOpened || 0).toISOString()].join('\t'));
             lines.push(['START', 'END', 'MARKED', 'TOP', 'BOTTOM'].join('\t'));
             sortedRows.forEach(row => {
-                lines.push([toSrtTime(row.start), toSrtTime(row.end), row.marked ? '1' : '0', row.top, row.bottom].join('\t'));
+                lines.push([toSrtTime(row.start), toSrtTime(row.end), row.marked ? '1' : '0', encodeField(row.top), encodeField(row.bottom)].join('\t'));
             });
             lines.push('');
         });
@@ -1268,7 +1295,7 @@
         let skippedLines = 0;
         text.replace(/^\uFEFF/, '').split(/\r?\n/).forEach(line => {
             if (!line.trim() || line.startsWith('#')) return;
-            const fields = line.split('\t');
+            const fields = line.split('\t').map(decodeField);
             if (fields[0] === 'FILE') {
                 const parsedDate = new Date(fields[3] || '');
                 current = { name: fields[1] || 'Untitled', lastOpened: isNaN(parsedDate) ? Date.now() : parsedDate.getTime(), rows: [] };
@@ -1299,6 +1326,35 @@
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    }
+
+    // ----- Clipboard version of the same export: copy here, paste into Sheets, copy there, paste on the other device -----
+    async function copyProgressToClipboard() {
+        let documents = [];
+        try { documents = await libraryGetAll(); } catch (error) { console.warn(error); }
+        if (documents.length === 0) { alert('Nothing to copy yet. Load a subtitle file first.'); return; }
+        try {
+            await navigator.clipboard.writeText(buildExportText(documents));
+            const button = document.getElementById('copyProgressBtn');
+            const originalText = button.textContent;
+            button.textContent = 'Copied ' + documents.length + ' files!';
+            setTimeout(() => { button.textContent = originalText; }, 1500);
+        } catch (error) {
+            console.warn(error);
+            alert('Could not copy to the clipboard. The browser may have blocked it. Use Export progress (file) instead.');
+        }
+    }
+
+    async function pasteProgressFromClipboard() {
+        let text = '';
+        try { text = await navigator.clipboard.readText(); } catch (error) { console.warn(error); }
+        if (!text.trim()) {
+            // The browser would not give the clipboard to the page: let the person paste it into a box instead
+            document.getElementById('pasteProgressText').value = '';
+            document.getElementById('paste-progress-modal').style.display = 'flex';
+            return;
+        }
+        await importProgressText(text);
     }
 
     async function importProgressText(text) {
@@ -1342,6 +1398,14 @@
     }
 
     document.getElementById('exportProgressBtn').addEventListener('click', exportProgress);
+    document.getElementById('copyProgressBtn').addEventListener('click', copyProgressToClipboard);
+    document.getElementById('pasteProgressBtn').addEventListener('click', pasteProgressFromClipboard);
+    document.getElementById('closePasteProgressBtn').addEventListener('click', () => { document.getElementById('paste-progress-modal').style.display = 'none'; });
+    document.getElementById('importPastedProgressBtn').addEventListener('click', async () => {
+        const text = document.getElementById('pasteProgressText').value;
+        document.getElementById('paste-progress-modal').style.display = 'none';
+        await importProgressText(text);
+    });
     document.getElementById('importProgressBtn').addEventListener('click', () => document.getElementById('importProgressFile').click());
     document.getElementById('importProgressFile').addEventListener('change', event => {
         const file = event.target.files[0];
