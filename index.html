@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
-    <meta name="app-version" content="1563e43c">
+    <meta name="app-version" content="fae93c59">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Audio & Dual SRT Player</title>
     <style>
@@ -360,12 +360,13 @@
         /* ADJUSTABLE: menu width, colors; the triangles are 75% of the menu width */
         #speed-menu { display: none; position: absolute; right: 68px; bottom: 52px; width: 52px; flex-direction: column; align-items: center; background: #18181b; border: 1px solid #2a2a2a; border-radius: 12px; padding: 4px 0; z-index: 120; cursor: default; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); }
         #speed-menu.open { display: flex; }
-        .speed-step { width: 100%; display: flex; justify-content: center; background: transparent; border: none; padding: 6px 0; cursor: pointer; }
+        #speed-menu, #speed-menu * { touch-action: none; -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
+        .speed-step { width: 100%; display: flex; justify-content: center; background: transparent; border: none; padding: 6px 0; cursor: ns-resize; }
         .speed-step svg { width: 75%; height: auto; }
         .speed-step polygon { fill: #3f3f46; transition: fill 0.1s; }
         .speed-step:active polygon { fill: #71717a; }
         #speed-value { width: 100%; box-sizing: border-box; text-align: center; background: transparent; color: #e4e4e7; border: none; font-family: monospace; font-size: 20px; font-weight: bold; padding: 6px 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ns-resize; }
-        #speed-value:not([readonly]) { background: #0b0b0c; border-radius: 6px; outline: 1px solid #93c5fd; user-select: text; -webkit-user-select: text; cursor: text; }
+        #speed-menu #speed-value:not([readonly]) { background: #0b0b0c; border-radius: 6px; outline: 1px solid #93c5fd; user-select: text; -webkit-user-select: text; cursor: text; }
         #update-bar { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 400; display: none; align-items: center; gap: 10px; background: #0f1b2d; border: 1px solid #93c5fd; color: #bfdbfe; border-radius: 22px; padding: 8px 8px 8px 16px; font-size: 13px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); white-space: nowrap; }
         #update-bar.shown { display: flex; }
         #update-bar button { background: #1e3a5f; color: #bfdbfe; border: 1px solid #93c5fd; border-radius: 16px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
@@ -2749,30 +2750,41 @@
         if (!willOpen) commitSpeedTyping();
     });
     speedMenu.addEventListener('click', event => event.stopPropagation());
-    document.getElementById('speed-up').addEventListener('click', () => { commitSpeedTyping(); applyPlaybackSpeed(playbackSpeed + PLAYBACK_SPEED_STEP); });
-    document.getElementById('speed-down').addEventListener('click', () => { commitSpeedTyping(); applyPlaybackSpeed(playbackSpeed - PLAYBACK_SPEED_STEP); });
+    document.getElementById('speed-up').addEventListener('click', () => { if (speedDragMoved) return; commitSpeedTyping(); applyPlaybackSpeed(playbackSpeed + PLAYBACK_SPEED_STEP); });
+    document.getElementById('speed-down').addEventListener('click', () => { if (speedDragMoved) return; commitSpeedTyping(); applyPlaybackSpeed(playbackSpeed - PLAYBACK_SPEED_STEP); });
 
-    // Hold the number and drag up or down to change it; a tap selects the whole number so a new one can be typed
+    // Hold anywhere on the menu (triangles or number) and drag up or down to change the speed; a plain tap on a triangle steps it, a tap on the number types it.
+    // Capture starts only once the finger or mouse really moves, so taps still reach the buttons.
     let speedDrag = null;
     let speedDragMoved = false;
-    speedValueInput.addEventListener('pointerdown', (event) => {
-        if (!speedValueInput.readOnly) return;
-        speedDrag = { startY: event.clientY, startSpeed: playbackSpeed, moved: false };
+    speedMenu.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        speedDrag = { startY: event.clientY, startSpeed: playbackSpeed, moved: false, pointerId: event.pointerId };
         speedDragMoved = false;
-        try { speedValueInput.setPointerCapture(event.pointerId); } catch (error) {}
     });
-    speedValueInput.addEventListener('pointermove', (event) => {
-        if (!speedDrag) return;
+    speedMenu.addEventListener('pointermove', (event) => {
+        if (!speedDrag || event.pointerId !== speedDrag.pointerId) return;
+        if (event.pointerType === 'mouse' && (event.buttons & 1) === 0) { speedDrag = null; return; }
         const distance = speedDrag.startY - event.clientY;       // dragging up raises the speed
-        if (!speedDrag.moved && Math.abs(distance) > SPEED_DRAG_TAP_TOLERANCE_PIXELS) speedDrag.moved = true;
-        if (speedDrag.moved) {
+        if (!speedDrag.moved && Math.abs(distance) > SPEED_DRAG_TAP_TOLERANCE_PIXELS) {
+            speedDrag.moved = true;
             speedDragMoved = true;
-            applyPlaybackSpeed(speedDrag.startSpeed + Math.round(distance / SPEED_DRAG_PIXELS_PER_STEP) * PLAYBACK_SPEED_STEP);
+            cancelSpeedTyping();                                // dragging takes over from typing
+            try { speedMenu.setPointerCapture(event.pointerId); } catch (error) {}
         }
+        if (speedDrag.moved) applyPlaybackSpeed(speedDrag.startSpeed + Math.round(distance / SPEED_DRAG_PIXELS_PER_STEP) * PLAYBACK_SPEED_STEP);
     });
     const endSpeedDrag = () => { speedDrag = null; };
-    speedValueInput.addEventListener('pointerup', endSpeedDrag);
-    speedValueInput.addEventListener('pointercancel', endSpeedDrag);
+    speedMenu.addEventListener('pointerup', endSpeedDrag);
+    speedMenu.addEventListener('pointercancel', endSpeedDrag);
+    speedMenu.addEventListener('dragstart', event => event.preventDefault());   // no ghost image of the number on Windows
+
+    function cancelSpeedTyping() {
+        if (speedValueInput.readOnly) return;
+        speedValueInput.readOnly = true;
+        speedValueInput.blur();
+        speedValueInput.value = playbackSpeed.toFixed(1);
+    }
 
     function beginSpeedTyping() {
         speedValueInput.readOnly = false;
