@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
-    <meta name="app-version" content="fae93c59">
+    <meta name="app-version" content="8ecffa0e">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Audio & Dual SRT Player</title>
     <style>
@@ -101,8 +101,8 @@
         #filter-btn:hover { background: #3f3f46; }
         #filter-btn.active { background: #1b3a26; color: #4ade80; border-color: #22c55e; }
 
-        :root { --tools-extra: 0px; }
-        #subtitle-container { flex-grow: 1; margin-top: calc(55px + var(--tools-extra)); margin-bottom: 65px; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; background: #121212; }
+        :root { --tools-extra: 0px; --list-bottom-gap: 80px; } /* ADJUSTABLE: empty space under the last line of every list (about one line), so it can scroll clear of the Workshop and Filter Marked buttons */
+        #subtitle-container { flex-grow: 1; margin-top: calc(55px + var(--tools-extra)); margin-bottom: 65px; overflow-y: auto; padding: 15px 15px calc(15px + var(--list-bottom-gap)) 15px; display: flex; flex-direction: column; gap: 10px; background: #121212; }
         #subtitle-container.yt-active { margin-top: calc(300px + var(--tools-extra)); } /* Push down when YT player visible */
         
         .sub-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; transition: background 0.2s; cursor: pointer; }
@@ -319,33 +319,54 @@
         .tools-item { background: #27272a; color: #d4d4d8; border: 1px solid #3f3f46; border-radius: 16px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
         .tools-item:hover:not([disabled]) { background: #3f3f46; }
         .tools-item[disabled] { opacity: 0.35; cursor: default; }
-        .tools-item.on { background: #1e3a5f; color: #bfdbfe; border-color: #93c5fd; }
+        /* Undo and redo: two halves of one capsule; each half grays out on its own */
+        .tools-capsule { display: inline-flex; border: 1px solid #3f3f46; border-radius: 16px; overflow: hidden; background: #27272a; }
+        .tools-capsule button { background: transparent; color: #d4d4d8; border: none; padding: 5px 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .tools-capsule button + button { border-left: 1px solid #3f3f46; }
+        .tools-capsule button:hover:not([disabled]) { background: #3f3f46; }
+        .tools-capsule button[disabled] { opacity: 0.3; cursor: default; }
+        .tools-item.on { background: #000000; color: #ffbf00; }
         .tools-hint { flex-basis: 100%; font-size: 11px; color: #71717a; min-height: 14px; }
 
         /* The Workshop button sits right above Filter Marked, the same width and shape (the width of whichever text is longer) */
         #view-stack { position: relative; }
         #workshop-btn { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 6px; background: #27272a; color: #d4d4d8; border: 1px solid #3f3f46; padding: 6px 0; border-radius: 20px; font-size: 13px; cursor: pointer; z-index: 101; pointer-events: auto; }
         #workshop-btn:hover { background: #3f3f46; }
-        #workshop-btn.active { background: #1b3a26; color: #4ade80; border-color: #22c55e; }
+        #workshop-btn.active { background: #000000; color: #ffbf00; border-color: #ffbf00; }
 
-        #workshop-container { display: none; flex-grow: 1; margin-top: calc(55px + var(--tools-extra)); margin-bottom: 65px; overflow-y: auto; padding: 15px; flex-direction: column; gap: 10px; background: #121212; }
+        #workshop-container { overflow-x: hidden; display: none; flex-grow: 1; margin-top: calc(55px + var(--tools-extra)); margin-bottom: 65px; overflow-y: auto; padding: 15px 15px calc(15px + var(--list-bottom-gap)) 15px; flex-direction: column; gap: 10px; background: #121212; }
         #workshop-container.shown { display: flex; }
         #workshop-container.yt-active { margin-top: calc(300px + var(--tools-extra)); }
         .ws-empty { color: #71717a; text-align: center; padding: 30px 10px; font-size: 14px; }
-        .ws-banner { position: sticky; top: 0; z-index: 5; background: #0f1b2d; border: 1px solid #93c5fd; color: #bfdbfe; border-radius: 10px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+        .ws-banner { position: sticky; top: 0; z-index: 5; background: #0f1b2d; color: #6357ff; border-radius: 10px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
         .ws-banner span { flex: 1; }
         .ws-btn { background: #27272a; color: #d4d4d8; border: 1px solid #3f3f46; padding: 6px 12px; border-radius: 16px; font-size: 13px; cursor: pointer; }
         .ws-btn.primary { background: #1e3a5f; color: #bfdbfe; border-color: #93c5fd; }
-        .sub-row.ws-picked { background: #172554; outline: 1px solid #93c5fd; }
+        .sub-row.ws-picked { outline: 2px solid #ff7600; }
         .sub-row.ws-selected .sub-line-top { color: #93c5fd; font-weight: bold; }
         .sub-row.ws-selected .sub-line-bottom { color: #60a5fa; font-weight: bold; }
         .marker-btn.edited::after { border-color: #ef4444; background: #ef4444; }
         .sub-row.unmarked-pending { opacity: 0.4; }
         .ws-meta { font-size: 11px; color: #71717a; font-family: monospace; }
         .ws-original-block + .ws-original-block { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #3f3f46; }
-        .ws-editor textarea { width: 100%; box-sizing: border-box; background: #0b0b0c; color: #e4e4e7; border: 1px solid #3f3f46; border-radius: 8px; padding: 8px; font-family: inherit; resize: none; overflow: hidden; }
-        .ws-editor .ed-top { font-size: 20px; }
-        .ws-editor .ed-bottom { font-size: 18px; }
+        /* ===== SPLIT: each line is a dark box with the orange cut mark behind a transparent text field ===== */
+        .sub-row.ws-splitting { outline: 2px solid #ff7600; }
+        .ws-btn.split-go { background: #000000; color: #ff7600; border-color: #ff7600; }
+        .ws-btn.split-go[disabled] { opacity: 0.35; cursor: default; }
+        .split-line { --split-mark-color: #ff7600; --split-mark-width: 8px; position: relative; background: #0b0b0c; border: 1px solid #3f3f46; border-radius: 8px; box-sizing: border-box; width: 100%; cursor: text; -webkit-tap-highlight-color: transparent; }
+        .split-line.editing { border-color: #93c5fd; box-shadow: 0 0 8px rgba(147, 197, 253, 0.3); }
+        .split-line.ed-top { font-size: 20px; color: #93c5fd; }
+        .split-line.ed-bottom { font-size: 18px; color: #60a5fa; }
+        .split-line textarea, .split-line .split-mirror { box-sizing: border-box; width: 100%; margin: 0; padding: 8px; border: 0; font: inherit; line-height: 1.3; letter-spacing: normal; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; }
+        .split-line textarea { position: relative; display: block; background: transparent; color: inherit; outline: none; resize: none; overflow: hidden; caret-color: #93c5fd; -webkit-user-select: text; user-select: text; }
+        .split-line .split-mirror { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; }
+        .split-line svg.split-mark { position: absolute; pointer-events: none; overflow: visible; display: none; }
+        .split-shape-wrap { position: relative; display: inline-block; }
+        #split-shape-menu { display: none; position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 60; background: #18181b; border: 1px solid #2a2a2a; border-radius: 12px; padding: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); grid-template-columns: repeat(3, 70px); gap: 6px; }
+        #split-shape-menu.open { display: grid; }
+        .split-shape-item { background: #0b0b0c; border: 1px solid #3f3f46; border-radius: 10px; color: #a1a1aa; font-size: 11px; padding: 6px 0 4px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+        .split-shape-item.current { border-color: #ff7600; color: #ff7600; }
+        .ws-btn.shape-btn { display: inline-flex; align-items: center; justify-content: center; padding: 4px 12px; }
         .ws-editor-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 
         #pause-line-btn { position: absolute; right: 46px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: transparent; border: none; padding: 0; cursor: pointer; pointer-events: auto; }
@@ -367,6 +388,35 @@
         .speed-step:active polygon { fill: #71717a; }
         #speed-value { width: 100%; box-sizing: border-box; text-align: center; background: transparent; color: #e4e4e7; border: none; font-family: monospace; font-size: 20px; font-weight: bold; padding: 6px 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ns-resize; }
         #speed-menu #speed-value:not([readonly]) { background: #0b0b0c; border-radius: 6px; outline: 1px solid #93c5fd; user-select: text; -webkit-user-select: text; cursor: text; }
+
+        /* ===== CHOP-STYLE EDIT SCREEN (Workshop > Edit) ===== */
+        #chop-overlay { --chop-top-color: #93c5fd; --chop-bottom-color: #60a5fa; --chop-border: #3f3f46; --chop-token-radius: 8px; --chop-field-radius: 8px; --chop-button-width: 54px; --chop-button-height: 42px; --chop-button-radius: 21px; --chop-button-gap: 10px; --chop-token-gap: 10px;
+            display: none; position: fixed; inset: 0; z-index: 500; background: #1212128c; flex-direction: column; padding: 15px; box-sizing: border-box; }
+        #chop-overlay.open { display: flex; }
+        .chop-field { background: #0b0b0c; border: 1px solid var(--chop-border); border-radius: var(--chop-field-radius); padding: 8px; width: 100%; box-sizing: border-box; font-family: inherit; outline: none; margin-bottom: 8px; transition: border-color 0.2s, box-shadow 0.2s; }
+        .chop-field:focus { border-color: #93c5fd; box-shadow: 0 0 8px rgba(147, 197, 253, 0.3); }
+        #chop-field-top { font-size: 20px; color: var(--chop-top-color); }
+        #chop-field-bottom { font-size: 18px; color: var(--chop-bottom-color); }
+        .chop-words { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; margin: 8px 0 14px; }
+        .chop-side { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; position: relative; }
+        .chop-words > .chop-divider { flex: 0 0 auto; height: 1px; background: #2a2a2a; margin: 11px 0; }
+        .chop-grid { display: flex; flex-wrap: wrap; gap: var(--chop-token-gap); --chop-bloom-color: rgba(147, 197, 253, 0.55); --chop-bloom-spread: 1px; --chop-bloom-blur: 6px; --chop-line-color: #93c5fd; --chop-line-width: 2px; --chop-fade-duration: 0.45s; }
+        .chop-token { background: #121212; border: 1px solid var(--chop-border); padding: 6px 12px; border-radius: var(--chop-token-radius); cursor: pointer; font-family: inherit; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; -webkit-tap-highlight-color: transparent; touch-action: pan-y; transition: box-shadow var(--chop-fade-duration, 0.45s) ease, border-color var(--chop-fade-duration, 0.45s) ease; }
+        #chop-grid-top .chop-token { color: var(--chop-top-color); font-size: 18px; }
+        #chop-grid-bottom .chop-token { color: var(--chop-bottom-color); font-size: 16px; }
+        .chop-token.is-chosen { border-color: var(--chop-line-color); box-shadow: 0 0 var(--chop-bloom-blur) var(--chop-bloom-spread) var(--chop-bloom-color); transition-duration: 0.08s; }
+        .chop-link-layer { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 2; overflow: hidden; opacity: 1; filter: drop-shadow(0 0 3px rgba(147, 197, 253, 0.6)); transition: opacity 0.45s ease; }
+        .chop-link-layer.is-fading { opacity: 0; }
+        .chop-link-layer path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+        .chop-footer { display: flex; justify-content: center; gap: var(--chop-button-gap); flex: 0 0 auto; }
+        .chop-btn { width: var(--chop-button-width); height: var(--chop-button-height); border-radius: var(--chop-button-radius); background: #0b0b0c; border: 1px solid; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent; }
+        #chop-finalize { color: #22c55e; border-color: #22c55e; }
+        #chop-add { color: #93c5fd; border-color: #93c5fd; }
+        #chop-swap { color: #93c5fd; border-color: #93c5fd; }
+        #chop-close { color: #ff4d4d; border-color: #ff4d4d; }
+        .chop-btn:active { background: #18181b; }
+        .chop-count { color: #71717a; font-size: 13px; text-align: center; min-height: 18px; margin-bottom: 6px; }
+        #chop-overlay.single #chop-field-bottom, #chop-overlay.single #chop-grid-bottom-side, #chop-overlay.single .chop-divider, #chop-overlay.single #chop-swap { display: none; }
         #update-bar { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 400; display: none; align-items: center; gap: 10px; background: #0f1b2d; border: 1px solid #93c5fd; color: #bfdbfe; border-radius: 22px; padding: 8px 8px 8px 16px; font-size: 13px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); white-space: nowrap; }
         #update-bar.shown { display: flex; }
         #update-bar button { background: #1e3a5f; color: #bfdbfe; border: 1px solid #93c5fd; border-radius: 16px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
@@ -387,7 +437,11 @@
         <button class="tools-item" id="tool-join" type="button">Join</button>
         <button class="tools-item" id="tool-split" type="button">Split</button>
         <button class="tools-item" id="tool-original" type="button">Show original</button>
-        <button class="tools-item" id="tool-restore" type="button">Restore original</button>
+        <button class="tools-item" id="tool-restore" type="button">Delete and Restore</button>
+        <div class="tools-capsule" id="tools-capsule">
+            <button type="button" id="tool-undo" title="Undo on the selected line"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg></button>
+            <button type="button" id="tool-redo" title="Redo on the selected line"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 14 20 9 15 4"></polyline><path d="M4 20v-7a4 4 0 0 1 4-4h12"></path></svg></button>
+        </div>
         <div class="tools-hint" id="tools-hint"></div>
         <div class="tools-hint" id="app-version-label"></div>
     </div>
@@ -455,6 +509,25 @@
 
 <div id="subtitle-container"></div>
 <div id="workshop-container"></div>
+<div id="chop-overlay">
+    <div class="chop-count" id="chop-count"></div>
+    <input type="text" id="chop-field-top" class="chop-field" spellcheck="false" autocomplete="off">
+    <input type="text" id="chop-field-bottom" class="chop-field" spellcheck="false" autocomplete="off">
+    <div class="chop-words">
+        <div class="chop-side"><div id="chop-grid-top" class="chop-grid"></div></div>
+        <div class="chop-divider"></div>
+        <div class="chop-side" id="chop-grid-bottom-side"><div id="chop-grid-bottom" class="chop-grid"></div></div>
+    </div>
+    <div class="chop-footer">
+        <button type="button" id="chop-finalize" class="chop-btn" title="Save this line and close"><span>✔</span></button>
+        <button type="button" id="chop-add" class="chop-btn" title="Save this line and make another from the same words"><span>+</span></button>
+        <button type="button" id="chop-swap" class="chop-btn" title="Swap the top and bottom text">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+        </button>
+        <button type="button" id="chop-close" class="chop-btn" title="Close without saving"><span>✕</span></button>
+    </div>
+</div>
+
 
 <!-- Extract Subtitles Modal Overlay -->
 <div id="srt-modal" class="modal-overlay">
@@ -2155,6 +2228,9 @@
 
     function loadWorkshopForCurrentSubtitles() {
         workshopCards = [];
+        workshopUndoLog = [];
+        workshopRedoLog = [];
+        workshopLastSources = [];
         workshopStorageKey = null;
         pendingStorageKey = null;
         if (subs1.length === 0 && subs2.length === 0) return;
@@ -2180,6 +2256,90 @@
         stopWorkshopPlayer();
         resetWorkshopModes();
         workshopSelectedKey = null;
+    }
+
+    // ----- Undo and redo: every change to the cards is recorded; undo and redo work on the selected line only -----
+    const WORKSHOP_HISTORY_LIMIT = 1000;    // ADJUSTABLE: how many changes are remembered in all (a refresh forgets them)
+    let workshopUndoLog = [];               // { removed: [card copies], added: [card copies], sources: [start ms] }
+    let workshopRedoLog = [];
+    let workshopLastSources = [];           // the lines of the latest change, so undo and redo still work when nothing is selected
+
+    function cloneWorkshopCard(card) {
+        return { id: card.id, sources: card.sources.slice(), ranges: card.ranges.map(range => range.slice()), text1: card.text1, text2: card.text2 };
+    }
+
+    // Takes out the cards with these ids and puts the new ones where the first removed card was
+    function swapWorkshopCards(removeIds, cardsToAdd) {
+        let position = workshopCards.findIndex(card => removeIds.has(card.id));
+        workshopCards = workshopCards.filter(card => !removeIds.has(card.id));
+        if (position < 0 || position > workshopCards.length) position = workshopCards.length;
+        workshopCards.splice(position, 0, ...cardsToAdd.map(cloneWorkshopCard));
+    }
+
+    // The one way cards change: removedCards (cards now in the list) go out, addedCards come in, and the change is remembered
+    function changeWorkshopCards(removedCards, addedCards) {
+        const removed = removedCards.map(cloneWorkshopCard);
+        const added = addedCards.map(cloneWorkshopCard);
+        swapWorkshopCards(new Set(removed.map(card => card.id)), added);
+        const sources = [];
+        removed.concat(added).forEach(card => card.sources.forEach(milliseconds => { if (!sources.includes(milliseconds)) sources.push(milliseconds); }));
+        // A new change on these lines ends their redo history
+        workshopRedoLog = workshopRedoLog.filter(action => !action.sources.some(milliseconds => sources.includes(milliseconds)));
+        workshopUndoLog.push({ removed, added, sources });
+        if (workshopUndoLog.length > WORKSHOP_HISTORY_LIMIT) workshopUndoLog.shift();
+        workshopLastSources = sources;
+    }
+
+    function historySourcesForSelection() {
+        const target = (typeof currentToolTarget === 'function') ? currentToolTarget() : null;
+        if (target) return target.sources;
+        return viewMode === 'workshop' ? workshopLastSources : [];
+    }
+
+    function findHistoryIndex(log, sources) {
+        for (let index = log.length - 1; index >= 0; index--) {
+            if (log[index].sources.some(milliseconds => sources.includes(milliseconds))) return index;
+        }
+        return -1;
+    }
+
+    function canWorkshopUndo() { return findHistoryIndex(workshopUndoLog, historySourcesForSelection()) >= 0; }
+    function canWorkshopRedo() { return findHistoryIndex(workshopRedoLog, historySourcesForSelection()) >= 0; }
+
+    function selectKeyAfterHistory(cards, sources) {
+        const keep = cards.find(card => workshopCards.some(existing => existing.id === card.id));
+        if (keep) { workshopSelectedKey = 'w:' + keep.id; return; }
+        const sibling = workshopCards.find(card => card.sources.some(milliseconds => sources.includes(milliseconds)));
+        workshopSelectedKey = sibling ? 'w:' + sibling.id : 'cue:' + Math.min(...sources);
+        if (!findEntryByKey(workshopSelectedKey)) workshopSelectedKey = null;
+    }
+
+    function workshopUndo() {
+        const index = findHistoryIndex(workshopUndoLog, historySourcesForSelection());
+        if (index < 0) return;
+        const action = workshopUndoLog.splice(index, 1)[0];
+        swapWorkshopCards(new Set(action.added.map(card => card.id)), action.removed);
+        workshopRedoLog.push(action);
+        workshopLastSources = action.sources;
+        selectKeyAfterHistory(action.removed, action.sources);
+        saveWorkshop();
+        resetWorkshopModes();
+        if (viewMode !== 'workshop') setViewMode('workshop');
+        renderWorkshop();
+    }
+
+    function workshopRedo() {
+        const index = findHistoryIndex(workshopRedoLog, historySourcesForSelection());
+        if (index < 0) return;
+        const action = workshopRedoLog.splice(index, 1)[0];
+        swapWorkshopCards(new Set(action.removed.map(card => card.id)), action.added);
+        workshopUndoLog.push(action);
+        workshopLastSources = action.sources;
+        selectKeyAfterHistory(action.added, action.sources);
+        saveWorkshop();
+        resetWorkshopModes();
+        if (viewMode !== 'workshop') setViewMode('workshop');
+        renderWorkshop();
     }
 
     function newWorkshopCardId() {
@@ -2317,8 +2477,9 @@
     }
 
     function onWorkshopRowTap(entry) {
-        if (workshopMode === 'join') {
+        if (workshopMode === 'join' || workshopMode === 'delete') {
             if (entry.pending) return;
+            if (workshopMode === 'delete' && !entry.edited) return;   // untouched lines (green dot) cannot be deleted here
             if (workshopPicks.has(entry.key)) workshopPicks.delete(entry.key); else workshopPicks.add(entry.key);
             renderWorkshop();
             return;
@@ -2333,6 +2494,163 @@
         textarea.style.height = (textarea.scrollHeight + 2) + 'px';
     }
 
+    // ----- Split: one cut per line -----
+    // Each line is an ordinary text field (transparent) over a dark box. The cut is wherever its cursor last was, drawn as an orange mark
+    // behind the text between two letters; the mark follows the cursor while you type, and each line keeps its own mark when you move to the other one.
+    const SPLIT_MARK_COLOR = '#ff7600';      // ADJUSTABLE: color of the cut mark
+    const SPLIT_DASH_COUNT = 6;              // ADJUSTABLE: dashes in the dashed mark
+    const SPLIT_MARK_EXTRA_HEIGHT = 4;       // ADJUSTABLE: how far the mark reaches above and below the letters, in pixels (total)
+    // Every shape is a function of the mark's height; width is the room it takes. Add a shape here and it appears in the menu.
+    const SPLIT_MARK_SHAPES = [
+        { id: 'line', label: 'Line', width: 4, draw: h => `<line x1="2" y1="0" x2="2" y2="${h}" stroke="${SPLIT_MARK_COLOR}" stroke-width="2" stroke-linecap="round"/>` },
+        { id: 'zigzag-narrow', label: 'Narrow zigzag', width: 6, draw: h => splitZigzag(h, 6, 7) },
+        { id: 'zigzag-wide', label: 'Wide zigzag', width: 8, draw: h => splitZigzag(h, 8, 6) },
+        { id: 'dashed', label: 'Dashed', width: 4, draw: h => {
+            const dash = h / (SPLIT_DASH_COUNT * 2 - 1);
+            let markup = '';
+            for (let index = 0; index < SPLIT_DASH_COUNT; index++) markup += `<line x1="2" y1="${(index * 2 * dash).toFixed(2)}" x2="2" y2="${((index * 2 + 1) * dash).toFixed(2)}" stroke="${SPLIT_MARK_COLOR}" stroke-width="2"/>`;
+            return markup;
+        } },
+        { id: 'dotted', label: 'Dotted', width: 6, draw: h => {
+            const count = Math.max(3, Math.round(h / 6));
+            let markup = '';
+            for (let index = 0; index < count; index++) markup += `<circle cx="3" cy="${((index + 0.5) * h / count).toFixed(2)}" r="1.6" fill="${SPLIT_MARK_COLOR}"/>`;
+            return markup;
+        } },
+        { id: 'pointer', label: 'Pointers', width: 12, draw: h => `<line x1="6" y1="0" x2="6" y2="${h}" stroke="${SPLIT_MARK_COLOR}" stroke-width="1.5"/><polygon points="1,0 11,0 6,6" fill="${SPLIT_MARK_COLOR}"/><polygon points="1,${h} 11,${h} 6,${h - 6}" fill="${SPLIT_MARK_COLOR}"/>` }
+    ];
+
+    function splitZigzag(h, width, segments) {
+        const inner = 1, outer = width - 1;
+        const points = [`${width / 2},0`];
+        for (let index = 1; index < segments; index++) points.push(`${index % 2 ? inner : outer},${(index * h / segments).toFixed(2)}`);
+        points.push(`${width / 2},${h}`);
+        return `<polyline points="${points.join(' ')}" fill="none" stroke="${SPLIT_MARK_COLOR}" stroke-width="2" stroke-linejoin="round"/>`;
+    }
+
+    let splitMarkShapeId = 'line';
+    try { const stored = localStorage.getItem('split_mark_shape'); if (SPLIT_MARK_SHAPES.some(shape => shape.id === stored)) splitMarkShapeId = stored; } catch (error) {}
+    const splitLines = new Set();    // the lines on screen, so a new shape shows in all of them
+
+    function currentSplitShape() { return SPLIT_MARK_SHAPES.find(shape => shape.id === splitMarkShapeId) || SPLIT_MARK_SHAPES[0]; }
+
+    function setSplitMarkShape(id) {
+        splitMarkShapeId = id;
+        try { localStorage.setItem('split_mark_shape', id); } catch (error) {}
+        splitLines.forEach(line => { if (line.element.isConnected) line.refresh(); else splitLines.delete(line); });
+    }
+
+    function createSplitLine(initialText, className, onChange) {
+        const state = { cut: null };    // index in the text where the cursor last was
+        const wrap = document.createElement('div');
+        wrap.className = 'split-line ' + className;
+        const mirror = document.createElement('div');
+        mirror.className = 'split-mirror';
+        const mark = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        mark.setAttribute('class', 'split-mark');
+        const field = document.createElement('textarea');
+        field.rows = 1;
+        field.spellcheck = false;
+        field.value = initialText;
+        wrap.appendChild(mirror);
+        wrap.appendChild(mark);
+        wrap.appendChild(field);
+
+        // Puts every letter in its own span (in the hidden copy of the text) and reads where each one is
+        function measure(text) {
+            mirror.textContent = '';
+            const spans = [];
+            let offset = 0;
+            Array.from(text).forEach(letter => {
+                const span = document.createElement('span');
+                span.textContent = letter;
+                mirror.appendChild(span);
+                spans.push({ element: span, start: offset, end: offset + letter.length });
+                offset += letter.length;
+            });
+            const tail = document.createElement('span');
+            tail.textContent = '\u200b';   // keeps the height of an empty line
+            mirror.appendChild(tail);
+            const origin = mirror.getBoundingClientRect();
+            const rects = spans.map(item => {
+                const rect = item.element.getBoundingClientRect();
+                return { start: item.start, end: item.end, left: rect.left - origin.left, right: rect.right - origin.left, top: rect.top - origin.top, height: rect.height };
+            });
+            const boundaries = [];
+            rects.forEach((rect, index) => {
+                boundaries.push({ index: rect.start, x: rect.left, top: rect.top, height: rect.height });
+                const next = rects[index + 1];
+                if (!next || Math.abs(next.top - rect.top) > 2) boundaries.push({ index: rect.end, x: rect.right, top: rect.top, height: rect.height });
+            });
+            if (boundaries.length === 0) {
+                const tailRect = tail.getBoundingClientRect();
+                boundaries.push({ index: 0, x: tailRect.left - origin.left, top: tailRect.top - origin.top, height: tailRect.height });
+            }
+            return { boundaries, height: mirror.offsetHeight };
+        }
+
+        function render() {
+            const layout = measure(field.value);
+            field.style.height = layout.height + 'px';
+            if (state.cut === null) mark.style.display = 'none';
+            else {
+                const cutIndex = Math.min(state.cut, field.value.length);
+                const matches = layout.boundaries.filter(item => item.index === cutIndex);
+                const boundary = matches.length ? matches[matches.length - 1] : layout.boundaries[layout.boundaries.length - 1];
+                const shape = currentSplitShape();
+                const height = Math.round(boundary.height + SPLIT_MARK_EXTRA_HEIGHT);
+                mark.setAttribute('viewBox', '0 0 ' + shape.width + ' ' + height);
+                mark.innerHTML = shape.draw(height);
+                mark.style.display = 'block';
+                mark.style.width = shape.width + 'px';
+                mark.style.height = height + 'px';
+                mark.style.left = (boundary.x - shape.width / 2) + 'px';
+                mark.style.top = (boundary.top - SPLIT_MARK_EXTRA_HEIGHT / 2) + 'px';
+            }
+            onChange();
+        }
+
+        const takeCursor = () => {
+            if (document.activeElement !== field) return;
+            const position = field.selectionStart;
+            if (position === null || position === state.cut) return;
+            state.cut = position;
+            render();
+        };
+        // The cut follows the cursor: typing, tapping, arrow keys and dragging the selection all change it
+        field.addEventListener('input', () => { state.cut = field.selectionStart; render(); });
+        ['keyup', 'pointerup', 'focus', 'select'].forEach(name => field.addEventListener(name, () => { state.cut = field.selectionStart === null ? state.cut : field.selectionStart; render(); }));
+        const onSelectionChange = () => { if (!wrap.isConnected) { document.removeEventListener('selectionchange', onSelectionChange); return; } takeCursor(); };
+        document.addEventListener('selectionchange', onSelectionChange);
+        field.addEventListener('focus', () => wrap.classList.add('editing'));
+        field.addEventListener('blur', () => wrap.classList.remove('editing'));   // the mark stays where the cursor was
+
+        if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (wrap.isConnected) render(); }).observe(wrap);
+
+        const line = {
+            element: wrap,
+            field,
+            refresh: render,
+            hasCut: () => state.cut !== null,
+            parts: () => {
+                const index = Math.max(0, Math.min(field.value.length, state.cut === null ? field.value.length : state.cut));
+                return [field.value.slice(0, index), field.value.slice(index)];
+            }
+        };
+        splitLines.add(line);
+        return line;
+    }
+
+    // A small preview of a shape for the shape button and menu
+    function splitShapePreview(shape, height) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 ' + shape.width + ' ' + height);
+        svg.setAttribute('width', shape.width);
+        svg.setAttribute('height', height);
+        svg.innerHTML = shape.draw(height);
+        return svg;
+    }
+
     function buildWorkshopEditor(entry) {
         const dual = workshopIsDual();
         const property = workshopPrimaryProperty();
@@ -2340,28 +2658,17 @@
         editor.className = 'sub-content ws-editor';
         editor.addEventListener('click', event => event.stopPropagation());
 
-        const fieldTop = document.createElement('textarea');
-        fieldTop.className = 'ed-top';
-        fieldTop.rows = 1;
-        fieldTop.value = dual ? entry.text1 : entry[property];
-        editor.appendChild(fieldTop);
+        let splitButton = null;
+        const updateSplitButton = () => { if (splitButton) splitButton.disabled = !(topLine.hasCut() && (!bottomLine || bottomLine.hasCut())); };
+        const topLine = createSplitLine(dual ? entry.text1 : entry[property], 'ed-top', updateSplitButton);
+        const bottomLine = dual ? createSplitLine(entry.text2, 'ed-bottom', updateSplitButton) : null;
+        editor.appendChild(topLine.element);
+        if (bottomLine) editor.appendChild(bottomLine.element);
 
-        let fieldBottom = null;
-        if (dual) {
-            fieldBottom = document.createElement('textarea');
-            fieldBottom.className = 'ed-bottom';
-            fieldBottom.rows = 1;
-            fieldBottom.value = entry.text2;
-            editor.appendChild(fieldBottom);
-        }
-        [fieldTop, fieldBottom].forEach(field => { if (field) field.addEventListener('input', () => autosizeTextarea(field)); });
-
-        if (workshopMode === 'split') {
-            const hint = document.createElement('div');
-            hint.className = 'ws-meta';
-            hint.textContent = dual ? 'Tap inside each text where the cut goes, then press Split here.' : 'Tap inside the text where the cut goes, then press Split here.';
-            editor.appendChild(hint);
-        }
+        const hint = document.createElement('div');
+        hint.className = 'ws-meta';
+        hint.textContent = dual ? 'Tap each line where the cut goes; the orange mark follows the cursor. Typing works too.' : 'Tap the line where the cut goes; the orange mark follows the cursor. Typing works too.';
+        editor.appendChild(hint);
 
         const buttons = document.createElement('div');
         buttons.className = 'ws-editor-buttons';
@@ -2372,14 +2679,63 @@
             button.textContent = label;
             button.addEventListener('click', event => { event.stopPropagation(); handler(); });
             buttons.appendChild(button);
+            return button;
         };
-        if (workshopMode === 'split') addButton('Split here', 'primary', () => splitEntry(entry, fieldTop, fieldBottom));
-        else addButton('Save', 'primary', () => saveEdit(entry, fieldTop.value, fieldBottom ? fieldBottom.value : ''));
+        splitButton = addButton('Split here', 'split-go', () => splitEntry(entry, topLine, bottomLine));
         addButton('Cancel', '', () => { resetWorkshopModes(); renderWorkshop(); });
         addButton('Replay', '', () => startWorkshopPlayback(entry));
-        editor.appendChild(buttons);
 
-        setTimeout(() => { autosizeTextarea(fieldTop); if (fieldBottom) autosizeTextarea(fieldBottom); }, 0);
+        // Shape of the cut mark: a pull-up menu of the shapes
+        const shapeWrap = document.createElement('div');
+        shapeWrap.className = 'split-shape-wrap';
+        const shapeButton = document.createElement('button');
+        shapeButton.type = 'button';
+        shapeButton.className = 'ws-btn shape-btn';
+        shapeButton.title = 'Shape of the cut mark';
+        const menu = document.createElement('div');
+        menu.id = 'split-shape-menu';
+        const showCurrentShape = () => { shapeButton.innerHTML = ''; shapeButton.appendChild(splitShapePreview(currentSplitShape(), 18)); };
+        SPLIT_MARK_SHAPES.forEach(shape => {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'split-shape-item' + (shape.id === splitMarkShapeId ? ' current' : '');
+            item.title = shape.label;
+            item.appendChild(splitShapePreview(shape, 22));
+            const label = document.createElement('span');
+            label.textContent = shape.label;
+            item.appendChild(label);
+            item.addEventListener('click', event => {
+                event.stopPropagation();
+                setSplitMarkShape(shape.id);
+                Array.from(menu.children).forEach(child => child.classList.toggle('current', child === item));
+                showCurrentShape();
+                menu.classList.remove('open');
+            });
+            menu.appendChild(item);
+        });
+        shapeButton.addEventListener('click', event => {
+            event.stopPropagation();
+            menu.classList.toggle('open');
+            if (!menu.classList.contains('open')) return;
+            // Keep the pull-up menu inside the screen: slide it left or right until it fits
+            menu.style.left = '0px';
+            const containerRect = workshopContainer.getBoundingClientRect();
+            const bounds = { left: containerRect.left, right: containerRect.left + workshopContainer.clientWidth };
+            const rect = menu.getBoundingClientRect();
+            let shift = 0;
+            if (rect.right > bounds.right - 8) shift = bounds.right - 8 - rect.right;
+            if (rect.left + shift < bounds.left + 8) shift = bounds.left + 8 - rect.left;
+            menu.style.left = shift + 'px';
+        });
+        showCurrentShape();
+        shapeWrap.appendChild(menu);
+        shapeWrap.appendChild(shapeButton);
+        buttons.appendChild(shapeWrap);
+
+        editor.appendChild(buttons);
+        updateSplitButton();
+
+        requestAnimationFrame(() => { topLine.refresh(); if (bottomLine) bottomLine.refresh(); });
         return editor;
     }
 
@@ -2402,7 +2758,9 @@
         });
         row.appendChild(dot);
 
-        if (workshopEditKey === entry.key && (workshopMode === 'edit' || workshopMode === 'split')) {
+        if (workshopEditKey === entry.key && workshopMode === 'split') {
+            row.classList.remove('ws-picked');
+            row.classList.add('ws-splitting');
             row.appendChild(buildWorkshopEditor(entry));
             return row;
         }
@@ -2459,17 +2817,18 @@
         const scrollTop = workshopContainer.scrollTop;
         workshopContainer.innerHTML = '';
 
-        if (workshopMode === 'join') {
+        if (workshopMode === 'join' || workshopMode === 'delete') {
+            const isDelete = workshopMode === 'delete';
             const banner = document.createElement('div');
             banner.className = 'ws-banner';
             const message = document.createElement('span');
-            message.textContent = 'Join: tap the lines to combine (' + workshopPicks.size + ' picked)';
+            message.textContent = isDelete ? 'Delete and Restore: tap red-dot cards (' + workshopPicks.size + ' picked)' : 'Join: tap the lines to combine (' + workshopPicks.size + ' picked)';
             banner.appendChild(message);
             const joinButton = document.createElement('button');
             joinButton.type = 'button';
             joinButton.className = 'ws-btn primary';
-            joinButton.textContent = 'Join';
-            joinButton.addEventListener('click', performJoin);
+            joinButton.textContent = isDelete ? 'Delete' : 'Join';
+            joinButton.addEventListener('click', isDelete ? performDelete : performJoin);
             const cancelButton = document.createElement('button');
             cancelButton.type = 'button';
             cancelButton.className = 'ws-btn';
@@ -2503,11 +2862,13 @@
         const newText2 = dual ? cleanEditedText(valueBottom) : (property === 'text2' ? cleanEditedText(valueTop) : entry.text2);
         if (newText1 === entry.text1 && newText2 === entry.text2) { resetWorkshopModes(); renderWorkshop(); return; }
         if (entry.edited) {
-            entry.card.text1 = newText1;
-            entry.card.text2 = newText2;
+            const updated = cloneWorkshopCard(entry.card);
+            updated.text1 = newText1;
+            updated.text2 = newText2;
+            changeWorkshopCards([entry.card], [updated]);
         } else {
             const card = { id: newWorkshopCardId(), sources: entry.sources.slice(), ranges: entry.ranges.map(range => range.slice()), text1: newText1, text2: newText2 };
-            workshopCards.push(card);
+            changeWorkshopCards([], [card]);
             workshopSelectedKey = 'w:' + card.id;
         }
         saveWorkshop();
@@ -2515,18 +2876,16 @@
         renderWorkshop();
     }
 
-    function splitEntry(entry, fieldTop, fieldBottom) {
+    function splitEntry(entry, lineTop, lineBottom) {
         const dual = workshopIsDual();
         const property = workshopPrimaryProperty();
-        const cut = field => {
-            const position = field.selectionStart == null ? field.value.length : field.selectionStart;
-            return [cleanEditedText(field.value.slice(0, position)), cleanEditedText(field.value.slice(position))];
-        };
-        const [firstTop, secondTop] = cut(fieldTop);
-        const [firstBottom, secondBottom] = fieldBottom ? cut(fieldBottom) : ['', ''];
+        if (!lineTop.hasCut() || (lineBottom && !lineBottom.hasCut())) { alert('Place a cut in every line first: tap the line where the cut goes.'); return; }
+        const cut = line => line.parts().map(cleanEditedText);
+        const [firstTop, secondTop] = cut(lineTop);
+        const [firstBottom, secondBottom] = lineBottom ? cut(lineBottom) : ['', ''];
         const firstEmpty = !firstTop && !firstBottom;
         const secondEmpty = !secondTop && !secondBottom;
-        if (firstEmpty || secondEmpty) { alert('Tap inside the text where you want the cut, then press Split here.'); return; }
+        if (firstEmpty || secondEmpty) { alert('Both parts need some text. Move the cut so each side has text.'); return; }
 
         const makeCard = (top, bottom) => {
             const card = { id: newWorkshopCardId(), sources: entry.sources.slice(), ranges: entry.ranges.map(range => range.slice()), text1: entry.text1, text2: entry.text2 };
@@ -2536,12 +2895,7 @@
         };
         const cardA = makeCard(firstTop, firstBottom);
         const cardB = makeCard(secondTop, secondBottom);
-        if (entry.edited) {
-            const position = workshopCards.indexOf(entry.card);
-            workshopCards.splice(position, 1, cardA, cardB);
-        } else {
-            workshopCards.push(cardA, cardB);
-        }
+        changeWorkshopCards(entry.edited ? [entry.card] : [], [cardA, cardB]);
         workshopSelectedKey = 'w:' + cardA.id;
         saveWorkshop();
         resetWorkshopModes();
@@ -2560,24 +2914,22 @@
         ranges.sort((a, b) => a[0] - b[0]);
         const joinText = property => picked.map(entry => entry[property]).filter(Boolean).join(' ');
         const card = { id: newWorkshopCardId(), sources, ranges, text1: joinText('text1'), text2: joinText('text2') };
-        const replacedIds = new Set(picked.filter(entry => entry.edited).map(entry => entry.card.id));
-        workshopCards = workshopCards.filter(existing => !replacedIds.has(existing.id));
-        workshopCards.push(card);
+        changeWorkshopCards(picked.filter(entry => entry.edited).map(entry => entry.card), [card]);
         workshopSelectedKey = 'w:' + card.id;
         saveWorkshop();
         resetWorkshopModes();
         renderWorkshop();
     }
 
-    function restoreSelectedCard() {
-        const entry = workshopSelectedKey ? findEntryByKey(workshopSelectedKey) : null;
-        if (!entry || !entry.edited) { alert('Select an edited card (red dot) first.'); return; }
-        const related = workshopCards.filter(card => card.sources.some(milliseconds => entry.sources.includes(milliseconds)));
-        const extra = related.length - 1;
-        if (!confirm('Restore the original line' + (entry.sources.length > 1 ? 's' : '') + '?\n\nThis removes your changes' + (extra > 0 ? ' and ' + extra + ' other card' + (extra > 1 ? 's' : '') + ' made from the same lines' : '') + '. The original text is not touched.')) return;
-        const removedIds = new Set(related.map(card => card.id));
-        workshopCards = workshopCards.filter(card => !removedIds.has(card.id));
-        workshopSelectedKey = null;
+    // Delete and Restore: the picked red-dot cards go away. Lines that no card is made from any more come back as they were (green dot);
+    // a card that only exists as an extra of a line (made with +) is simply erased while the others from that line stay.
+    function performDelete() {
+        const picked = buildWorkshopEntries().filter(entry => entry.edited && workshopPicks.has(entry.key));
+        if (picked.length === 0) { alert('Tap at least one red-dot card to delete.'); return; }
+        const sources = [];
+        picked.forEach(entry => entry.sources.forEach(milliseconds => { if (!sources.includes(milliseconds)) sources.push(milliseconds); }));
+        changeWorkshopCards(picked.map(entry => entry.card), []);
+        selectKeyAfterHistory([], sources);
         saveWorkshop();
         resetWorkshopModes();
         renderWorkshop();
@@ -2620,10 +2972,13 @@
         setTool('tool-split', !target && workshopMode !== 'split', workshopMode === 'split');
         setTool('tool-join', !inView, workshopMode === 'join');
         setTool('tool-original', !(viewMode === 'workshop' && target && target.edited) && !workshopOriginalKey, !!workshopOriginalKey && workshopOriginalKey === workshopSelectedKey);
-        setTool('tool-restore', !(viewMode === 'workshop' && target && target.edited), false);
+        setTool('tool-restore', !(viewMode === 'workshop' && workshopCards.length > 0) && workshopMode !== 'delete', workshopMode === 'delete');
+        document.getElementById('tool-undo').disabled = !canWorkshopUndo();
+        document.getElementById('tool-redo').disabled = !canWorkshopRedo();
         let hintText;
         if (viewMode === 'main') hintText = 'Open Filter Marked or Workshop to use these tools.';
         else if (workshopMode === 'join') hintText = 'Tap the lines to combine, then press Join in the list.';
+        else if (workshopMode === 'delete') hintText = 'Tap the red-dot cards to delete, then press Delete in the list.';
         else if (!target) hintText = viewMode === 'marked' ? 'Tap a marked line first to edit or split it.' : 'Tap a card first to edit or split it.';
         else hintText = viewMode === 'marked' ? 'Edit and Split open the Workshop.' : '';
         hint.textContent = hintText;
@@ -2647,6 +3002,361 @@
     toolsButton.addEventListener('click', () => setToolsOpen(!toolsMenu.classList.contains('open')));
     try { if (localStorage.getItem('tools_open') === '1') setToolsOpen(true); } catch (error) {}
 
+    // ===== CHOP-STYLE EDIT SCREEN =====
+    // Word buttons and the tap-hold-drag gesture work exactly like Card Chop in the flashcard app.
+    const chopOverlay = document.getElementById('chop-overlay');
+    const chopFieldTop = document.getElementById('chop-field-top');
+    const chopFieldBottom = document.getElementById('chop-field-bottom');
+    const chopGridTop = document.getElementById('chop-grid-top');
+    const chopGridBottom = document.getElementById('chop-grid-bottom');
+    let chopSession = null;     // { entry, lines: [{text1, text2}], wordsTop, wordsBottom }
+
+    // Tapping a field that was NOT focused selects everything in it, so it can be replaced or deleted immediately.
+    // Tapping a field that already has focus places the caret as usual, for small edits.
+    function bindChopFieldSelectAll(input) {
+        if (!input || input._selectAllBound) return;
+        input._selectAllBound = true;
+        let downPoint = null;
+        let wasFocusedOnPress = false;
+        input.addEventListener('pointerdown', event => {
+            downPoint = { x: event.clientX, y: event.clientY };
+            wasFocusedOnPress = document.activeElement === input;
+        });
+        input.addEventListener('pointerup', event => {
+            const isTap = downPoint && Math.hypot(event.clientX - downPoint.x, event.clientY - downPoint.y) < 6;
+            downPoint = null;
+            if (!isTap || wasFocusedOnPress) return;
+            // Wait a tick so this runs after the browser has placed the caret
+            setTimeout(() => {
+                input.select();
+                try { input.setSelectionRange(0, input.value.length); } catch (error) {}
+            }, 0);
+        });
+    }
+
+    // Hold and drag across word buttons to add words; drag back to remove them, drag forward to add them again.
+    function bindChopTokenGestures(container) {
+        if (container._chopGesturesBound) return;
+        container._chopGesturesBound = true;
+
+        const scrollArea = container.closest('.chop-side');
+        let gesture = null;
+        let gestureCounter = 0;
+        let linkLayer = scrollArea.querySelector('.chop-link-layer');
+        if (!linkLayer) {
+            linkLayer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            linkLayer.setAttribute('class', 'chop-link-layer');
+            scrollArea.appendChild(linkLayer);
+        }
+        // The connector layer is only as big as the list while a line is showing; otherwise it takes no space,
+        // so it can never create a scrollbar of its own
+        const sizeLinkLayer = (width, height) => {
+            linkLayer.setAttribute('width', width);
+            linkLayer.setAttribute('height', height);
+            linkLayer.style.width = width + 'px';
+            linkLayer.style.height = height + 'px';
+        };
+        sizeLinkLayer(0, 0);
+
+        const getTokens = () => Array.from(container.querySelectorAll('.chop-token'));
+
+        // Rows wrap like text. A token counts as soon as the pointer enters it (forward) or enters it from the right (backward).
+        const findPointerRange = (tokens, anchor, x, y) => {
+            const rowGap = parseFloat(getComputedStyle(container).rowGap) || 0;
+            const halfGap = rowGap / 2;
+            let entered = 0;   // tokens the pointer has reached going forward (reading order)
+            let passed = 0;    // tokens that are completely behind the pointer
+            let stillEntering = true;
+            let stillPassing = true;
+            for (const token of tokens) {
+                const rect = token.getBoundingClientRect();
+                let isEntered, isPassed;
+                if (y > rect.bottom + halfGap) { isEntered = true; isPassed = true; }        // pointer is on a lower row
+                else if (y < rect.top - halfGap) { isEntered = false; isPassed = false; }    // pointer is on a higher row
+                else { isEntered = x >= rect.left; isPassed = x > rect.right; }             // same row
+                if (stillEntering && isEntered) entered++; else stillEntering = false;
+                if (stillPassing && isPassed) passed++; else stillPassing = false;
+                if (!stillEntering && !stillPassing) break;
+            }
+            const forwardFocus = entered - 1;
+            if (forwardFocus >= anchor) return { low: anchor, high: Math.min(forwardFocus, tokens.length - 1) };
+            return { low: Math.min(passed, anchor), high: anchor };
+        };
+
+        const drawLinks = (tokens, low, high) => {
+            linkLayer.classList.remove('is-fading');
+            sizeLinkLayer(0, 0); // measure the list without the layer's old size inflating it
+            sizeLinkLayer(scrollArea.scrollWidth, scrollArea.scrollHeight);
+            const lineWidth = parseFloat(getComputedStyle(container).getPropertyValue('--chop-line-width')) || 2;
+            const lineColor = getComputedStyle(container).getPropertyValue('--chop-line-color').trim() || '#fff';
+            let pathData = '';
+            for (let index = low; index < high; index++) {
+                const first = tokens[index];
+                const second = tokens[index + 1];
+                const sameRow = Math.abs(first.offsetTop - second.offsetTop) < 2;
+                if (sameRow) {
+                    const y = first.offsetTop + first.offsetHeight / 2;
+                    pathData += `M${first.offsetLeft + first.offsetWidth} ${y}H${second.offsetLeft}`;
+                } else {
+                    // Wrapped to the next row: down from the first token, across the row gap, down into the second
+                    const firstX = first.offsetLeft + first.offsetWidth / 2;
+                    const secondX = second.offsetLeft + second.offsetWidth / 2;
+                    const middleY = (first.offsetTop + first.offsetHeight + second.offsetTop) / 2;
+                    pathData += `M${firstX} ${first.offsetTop + first.offsetHeight}V${middleY}H${secondX}V${second.offsetTop}`;
+                }
+            }
+            linkLayer.innerHTML = pathData ? `<path d="${pathData}" stroke="${lineColor}" stroke-width="${lineWidth}"></path>` : '';
+        };
+
+        const applySelection = () => {
+            if (!gesture || !gesture.active) return;
+            const { low, high } = findPointerRange(gesture.tokens, gesture.anchor, gesture.pointerX, gesture.pointerY);
+
+            if (low === gesture.low && high === gesture.high) return;
+            gesture.low = low;
+            gesture.high = high;
+
+            const addedText = gesture.context.words.slice(low, high + 1).join(' ');
+            gesture.input.value = gesture.baseText + (gesture.baseText ? ' ' : '') + addedText;
+            gesture.input.scrollLeft = gesture.input.scrollWidth;
+
+            gesture.tokens.forEach((token, index) => token.classList.toggle('is-chosen', index >= low && index <= high));
+            drawLinks(gesture.tokens, low, high);
+        };
+
+        const autoScrollLoop = () => {
+            if (!gesture || !gesture.active) return;
+            const areaRect = scrollArea.getBoundingClientRect();
+            // A plain click (or a drag that has barely moved) never scrolls, and neither does a list that fits
+            const canScroll = scrollArea.scrollHeight > scrollArea.clientHeight + 1;
+            if (!gesture.moved || !canScroll) { gesture.frame = requestAnimationFrame(autoScrollLoop); return; }
+            const edge = Math.min(36, areaRect.height / 4);
+            let speed = 0;
+            if (gesture.pointerY < areaRect.top + edge) speed = -Math.min(14, (areaRect.top + edge - gesture.pointerY) / 3 + 2);
+            else if (gesture.pointerY > areaRect.bottom - edge) speed = Math.min(14, (gesture.pointerY - (areaRect.bottom - edge)) / 3 + 2);
+            if (speed !== 0) {
+                const previousTop = scrollArea.scrollTop;
+                scrollArea.scrollTop += speed;
+                if (scrollArea.scrollTop !== previousTop) { gesture.low = gesture.high = -1; applySelection(); }
+            }
+            gesture.frame = requestAnimationFrame(autoScrollLoop);
+        };
+
+        const activate = () => {
+            if (!gesture || gesture.active) return;
+            gesture.active = true;
+            clearTimeout(gesture.holdTimer);
+            if (gesture.pointerType !== 'touch') { try { container.setPointerCapture(gesture.pointerId); } catch (error) {} }
+            linkLayer.innerHTML = '';
+            applySelection();
+            gesture.frame = requestAnimationFrame(autoScrollLoop);
+        };
+
+        const finish = () => {
+            if (!gesture) return;
+            const finishedGesture = gesture;
+            gesture = null;
+            clearTimeout(finishedGesture.holdTimer);
+            cancelAnimationFrame(finishedGesture.frame);
+            if (!finishedGesture.active) return;
+            const myGestureNumber = finishedGesture.number;
+            // Bloom fades through the CSS transition on the tokens; the connecting line fades here
+            finishedGesture.tokens.forEach(token => token.classList.remove('is-chosen'));
+            linkLayer.classList.add('is-fading');
+            setTimeout(() => {
+                if (gestureCounter === myGestureNumber) { linkLayer.innerHTML = ''; sizeLinkLayer(0, 0); }
+            }, 500);
+        };
+
+        container.addEventListener('pointerdown', event => {
+            if (event.pointerType === 'mouse' && event.button !== 0) return;
+            const token = event.target.closest('.chop-token');
+            const context = container._chopContext;
+            if (!token || !context || gesture) return;
+            const tokens = getTokens();
+            gesture = {
+                number: ++gestureCounter,
+                pointerId: event.pointerId,
+                pointerType: event.pointerType,
+                context,
+                input: context.input,
+                tokens,
+                anchor: tokens.indexOf(token),
+                baseText: context.input.value,
+                startX: event.clientX, startY: event.clientY,
+                pointerX: event.clientX, pointerY: event.clientY,
+                active: false, low: -1, high: -1
+            };
+            if (event.pointerType === 'touch') {
+                // Touch: hold briefly to start selecting (a quick vertical swipe still scrolls the list)
+                gesture.holdTimer = setTimeout(activate, 180);
+            } else {
+                event.preventDefault();
+                activate();
+            }
+        });
+
+        container.addEventListener('pointermove', event => {
+            if (!gesture || event.pointerId !== gesture.pointerId) return;
+            gesture.pointerX = event.clientX;
+            gesture.pointerY = event.clientY;
+            if (!gesture.moved && Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > 10) gesture.moved = true;
+            if (!gesture.active) {
+                const deltaX = event.clientX - gesture.startX;
+                const deltaY = event.clientY - gesture.startY;
+                if (Math.abs(deltaX) > 8 && Math.abs(deltaX) > Math.abs(deltaY)) activate();   // sideways swipe: select
+                else if (Math.hypot(deltaX, deltaY) > 10) finish();                               // vertical swipe: let it scroll
+                return;
+            }
+            applySelection();
+        });
+
+        const endGesture = event => {
+            if (!gesture || event.pointerId !== gesture.pointerId) return;
+            // A quick touch tap: add just that word
+            if (event.type === 'pointerup' && !gesture.active) {
+                gesture.pointerX = event.clientX;
+                gesture.pointerY = event.clientY;
+                activate();
+            }
+            finish();
+        };
+        container.addEventListener('pointerup', endGesture);
+        container.addEventListener('pointercancel', endGesture);
+        container.addEventListener('lostpointercapture', endGesture);
+
+        // While a touch drag-selection is active the list must not scroll
+        container.addEventListener('touchmove', event => {
+            if (gesture && gesture.active && event.cancelable) event.preventDefault();
+        }, { passive: false });
+        // Long-pressing a word button must never start the browser's own text highlighting, callout menu or drag
+        ['contextmenu', 'selectstart', 'dragstart'].forEach(eventName => {
+            container.addEventListener(eventName, event => {
+                const target = event.target instanceof Element ? event.target : event.target.parentElement;
+                if (target && target.closest('.chop-token')) event.preventDefault();
+            });
+        });
+
+        // Keyboard activation (Enter / Space on a focused button) still adds the word
+        container.addEventListener('click', event => {
+            const token = event.target.closest('.chop-token');
+            const context = container._chopContext;
+            if (!token || !context || event.detail !== 0) return;
+            const word = context.words[getTokens().indexOf(token)];
+            context.input.value += (context.input.value ? ' ' : '') + word;
+            context.input.scrollLeft = context.input.scrollWidth;
+        });
+    }
+
+
+    function renderChopWords(container, text, input) {
+        container.innerHTML = '';
+        const words = text.split(/\s+/).filter(Boolean);
+        words.forEach(word => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'chop-token';
+            button.textContent = word;
+            container.appendChild(button);
+        });
+        container._chopContext = { words, input };
+        bindChopTokenGestures(container);
+        bindChopFieldSelectAll(input);
+    }
+
+    function updateChopCount() {
+        const count = chopSession ? chopSession.lines.length : 0;
+        document.getElementById('chop-count').textContent = count > 0 ? (count + (count === 1 ? ' line made' : ' lines made') + ' so far') : '';
+    }
+
+    function openChopEdit(entry) {
+        const dual = workshopIsDual();
+        const property = workshopPrimaryProperty();
+        const topText = dual ? entry.text1 : entry[property];
+        const bottomText = dual ? entry.text2 : '';
+        chopSession = { entry, lines: [], wordsTop: topText, wordsBottom: bottomText };
+        chopOverlay.classList.toggle('single', !dual);
+        chopFieldTop.value = topText;
+        chopFieldBottom.value = bottomText;
+        renderChopWords(chopGridTop, topText, chopFieldTop);
+        renderChopWords(chopGridBottom, bottomText, chopFieldBottom);
+        updateChopCount();
+        chopOverlay.classList.add('open');
+    }
+
+    function closeChopEdit() {
+        chopOverlay.classList.remove('open');
+        chopSession = null;
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        resetWorkshopModes();
+        renderWorkshop();
+    }
+
+    // The two fields as a line; the other language of a single-language file stays as it was
+    function currentChopLine() {
+        const entry = chopSession.entry;
+        const dual = workshopIsDual();
+        const property = workshopPrimaryProperty();
+        const top = cleanEditedText(chopFieldTop.value);
+        if (dual) return { text1: top, text2: cleanEditedText(chopFieldBottom.value) };
+        return property === 'text1' ? { text1: top, text2: entry.text2 } : { text1: entry.text1, text2: top };
+    }
+
+    function chopLineIsEmpty(line) { return !line.text1 && !line.text2; }
+
+    // + : keep this line, clear the fields, keep the same word buttons
+    function chopAddAnother() {
+        if (!chopSession) return;
+        const line = currentChopLine();
+        if (workshopIsDual() ? chopLineIsEmpty(line) : !cleanEditedText(chopFieldTop.value)) return;
+        chopSession.lines.push(line);
+        chopFieldTop.value = '';
+        chopFieldBottom.value = '';
+        updateChopCount();
+    }
+
+    // check mark: the card that was opened is replaced by the lines made here
+    function chopFinalize() {
+        if (!chopSession) return;
+        const entry = chopSession.entry;
+        const line = currentChopLine();
+        const hasText = workshopIsDual() ? !chopLineIsEmpty(line) : !!cleanEditedText(chopFieldTop.value);
+        const lines = chopSession.lines.slice();
+        if (hasText) lines.push(line);
+        if (lines.length === 0) { closeChopEdit(); return; }
+        if (lines.length === 1 && lines[0].text1 === entry.text1 && lines[0].text2 === entry.text2) { closeChopEdit(); return; }
+        const makeCard = text => ({ id: newWorkshopCardId(), sources: entry.sources.slice(), ranges: entry.ranges.map(range => range.slice()), text1: text.text1, text2: text.text2 });
+        if (lines.length === 1 && entry.edited) {
+            const updated = cloneWorkshopCard(entry.card);
+            updated.text1 = lines[0].text1;
+            updated.text2 = lines[0].text2;
+            changeWorkshopCards([entry.card], [updated]);
+        } else {
+            const cards = lines.map(makeCard);
+            changeWorkshopCards(entry.edited ? [entry.card] : [], cards);
+            workshopSelectedKey = 'w:' + cards[0].id;
+        }
+        saveWorkshop();
+        closeChopEdit();
+    }
+
+    function chopSwap() {
+        if (!chopSession || !workshopIsDual()) return;
+        const typedTop = chopFieldTop.value;
+        chopFieldTop.value = chopFieldBottom.value;
+        chopFieldBottom.value = typedTop;
+        const wordsTop = chopSession.wordsTop;
+        chopSession.wordsTop = chopSession.wordsBottom;
+        chopSession.wordsBottom = wordsTop;
+        renderChopWords(chopGridTop, chopSession.wordsTop, chopFieldTop);
+        renderChopWords(chopGridBottom, chopSession.wordsBottom, chopFieldBottom);
+    }
+
+    document.getElementById('chop-finalize').addEventListener('click', chopFinalize);
+    document.getElementById('chop-add').addEventListener('click', chopAddAnother);
+    document.getElementById('chop-swap').addEventListener('click', chopSwap);
+    document.getElementById('chop-close').addEventListener('click', closeChopEdit);
+
     function beginEditOrSplit(mode) {
         // Pressing the same tool again while it is on switches it off
         if (workshopMode === mode) { resetWorkshopModes(); renderWorkshop(); return; }
@@ -2657,7 +3367,9 @@
         workshopSelectedKey = key;
         workshopMode = mode;
         workshopEditKey = key;
+        workshopPicks = new Set();   // nothing left over from Join (its orange outline)
         renderWorkshop();
+        if (mode === 'edit') { openChopEdit(target); return; }
         const row = workshopContainer.querySelector('.ws-row[data-key="' + key + '"]');
         if (row) row.scrollIntoView({ block: 'center' });
     }
@@ -2677,7 +3389,17 @@
         workshopOriginalKey = workshopOriginalKey ? null : workshopSelectedKey;
         renderWorkshop();
     });
-    document.getElementById('tool-restore').addEventListener('click', () => restoreSelectedCard());
+    document.getElementById('tool-restore').addEventListener('click', () => {
+        if (workshopMode === 'delete') { resetWorkshopModes(); renderWorkshop(); return; }
+        if (viewMode !== 'workshop') setViewMode('workshop');
+        const entry = workshopSelectedKey ? findEntryByKey(workshopSelectedKey) : null;
+        workshopMode = 'delete';
+        workshopEditKey = null;
+        workshopPicks = new Set(entry && entry.edited ? [entry.key] : []);
+        renderWorkshop();
+    });
+    document.getElementById('tool-undo').addEventListener('click', workshopUndo);
+    document.getElementById('tool-redo').addEventListener('click', workshopRedo);
 
     const copyAllBtn = document.getElementById('copy-all-btn');
     const followPlaybackBtn = document.getElementById('follow-playback-btn');
@@ -2852,7 +3574,11 @@
 
     function getTargetScrollTop(row) {
         const rowOffsetTop = row.offsetTop - subContainer.offsetTop;
-        return rowOffsetTop - (subContainer.clientHeight / 2) + (row.clientHeight / 2);
+        const centered = rowOffsetTop - (subContainer.clientHeight / 2) + (row.clientHeight / 2);
+        // A list cannot scroll past its top or its bottom. Near the start and the end the centered position lies outside that range,
+        // so the aim is held inside it: those lines stay where they are until there is enough text above and below to center them.
+        const furthest = Math.max(0, subContainer.scrollHeight - subContainer.clientHeight);
+        return Math.min(furthest, Math.max(0, centered));
     }
 
     // The line that gets the highlight: the line the person picked while it still applies, otherwise the line playing now (a line ends where the next may begin, so only one qualifies)
